@@ -17,8 +17,8 @@ export const WebsiteSettings: React.FC = () => {
     ratingBadgeTop: websiteSettings.ratingBadgeTop || 'RATED',
     ratingBadgeGrade: websiteSettings.ratingBadgeGrade || 'A++',
     ratingBadgeSub: websiteSettings.ratingBadgeSub || 'TOP #1',
-    logoUrl: websiteSettings.logoUrl || '/logo.jpg',
-    faviconUrl: websiteSettings.faviconUrl || '/logo.jpg',
+    logoUrl: websiteSettings.logoUrl || './logo.jpg',
+    faviconUrl: websiteSettings.faviconUrl || './logo.jpg',
     directorName: websiteSettings.directorName || 'Aman Singh Gautam',
     contactPhone: websiteSettings.contactPhone || '+91 9250703092',
     officeHours: websiteSettings.officeHours || 'Monday to Saturday: 7:00 AM – 7:30 PM\nSunday: 9:00 AM – 1:00 PM (Mock Tests & Doubt Clinics)',
@@ -34,7 +34,7 @@ export const WebsiteSettings: React.FC = () => {
     defaultWhatsappRedirectUrl: websiteSettings.defaultWhatsappRedirectUrl || '',
     defaultPlaylistRedirectUrl: websiteSettings.defaultPlaylistRedirectUrl || '',
     heroPosterUrl: websiteSettings.heroPosterUrl || '',
-    directorPhotoUrl: websiteSettings.directorPhotoUrl || '/assets/founder.png',
+    directorPhotoUrl: websiteSettings.directorPhotoUrl || './assets/founder.png',
     enableScreenshotProtection: !!websiteSettings.enableScreenshotProtection
   });
 
@@ -47,8 +47,8 @@ export const WebsiteSettings: React.FC = () => {
       ratingBadgeTop: websiteSettings.ratingBadgeTop || 'RATED',
       ratingBadgeGrade: websiteSettings.ratingBadgeGrade || 'A++',
       ratingBadgeSub: websiteSettings.ratingBadgeSub || 'TOP #1',
-      logoUrl: websiteSettings.logoUrl || '/logo.jpg',
-      faviconUrl: websiteSettings.faviconUrl || '/logo.jpg',
+      logoUrl: websiteSettings.logoUrl || './logo.jpg',
+      faviconUrl: websiteSettings.faviconUrl || './logo.jpg',
       directorName: websiteSettings.directorName || 'Aman Singh Gautam',
       contactPhone: websiteSettings.contactPhone || '+91 9250703092',
       officeHours: websiteSettings.officeHours || 'Monday to Saturday: 7:00 AM – 7:30 PM\nSunday: 9:00 AM – 1:00 PM (Mock Tests & Doubt Clinics)',
@@ -64,7 +64,7 @@ export const WebsiteSettings: React.FC = () => {
       defaultWhatsappRedirectUrl: websiteSettings.defaultWhatsappRedirectUrl || '',
       defaultPlaylistRedirectUrl: websiteSettings.defaultPlaylistRedirectUrl || '',
       heroPosterUrl: websiteSettings.heroPosterUrl || '',
-      directorPhotoUrl: websiteSettings.directorPhotoUrl || '',
+      directorPhotoUrl: websiteSettings.directorPhotoUrl || './assets/founder.png',
       enableScreenshotProtection: !!websiteSettings.enableScreenshotProtection
     });
   }, [websiteSettings]);
@@ -118,10 +118,10 @@ export const WebsiteSettings: React.FC = () => {
               <div className="flex items-center gap-3 shrink-0">
                 <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full border-2 border-amber-400 p-0.5 bg-white shadow-xs flex items-center justify-center shrink-0">
                   <img
-                    src={form.logoUrl || '/logo.jpg'}
+                    src={form.logoUrl || './logo.jpg'}
                     alt="Logo"
                     className="w-full h-full object-contain rounded-full"
-                    onError={(e: any) => { e.target.src = '/logo.jpg'; }}
+                    onError={(e: any) => { e.target.src = './logo.jpg'; }}
                   />
                 </div>
               </div>
@@ -154,11 +154,11 @@ export const WebsiteSettings: React.FC = () => {
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center space-y-3">
               <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white border-2 border-slate-700 shadow-md p-1 flex items-center justify-center">
                 <img
-                  src={form.logoUrl || '/logo.jpg'}
+                  src={form.logoUrl || './logo.jpg'}
                   alt="Institute Logo Preview"
                   className="w-full h-full object-contain"
                   onError={(e: any) => {
-                    e.target.src = '/logo.jpg';
+                    e.target.src = './logo.jpg';
                   }}
                 />
               </div>

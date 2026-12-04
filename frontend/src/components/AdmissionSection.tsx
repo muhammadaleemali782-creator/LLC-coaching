@@ -26,8 +26,10 @@ export const AdmissionSection: React.FC = () => {
   };
 
   const handleWhatsApp = () => {
+    const digits = (websiteSettings?.contactPhone || '919250703092').replace(/[^0-9]/g, '');
+    const waNumber = digits.length === 10 ? `91${digits}` : digits;
     const text = `Hello L.C.C. Admissions, I want to inquire about admission for student ${formData.studentName || 'Student'} in ${formData.currentClass}. Phone: ${formData.phone || ''}`;
-    window.open(`https://wa.me/919876543210?text=${encodeURIComponent(text)}`, '_blank');
+    window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   return (

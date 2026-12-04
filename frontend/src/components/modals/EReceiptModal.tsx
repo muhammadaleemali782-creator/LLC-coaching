@@ -11,12 +11,16 @@ export const EReceiptModal: React.FC<{ transaction: Transaction | null; onClose:
   if (!transaction) return null;
 
   const handlePrint = () => {
+    document.body.classList.add('allow-official-print');
     window.print();
+    setTimeout(() => {
+      document.body.classList.remove('allow-official-print');
+    }, 800);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+      <div className="print-allowed relative w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
         
         {/* Header Bar */}
         <div className="p-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">

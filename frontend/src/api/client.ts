@@ -29,11 +29,15 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     const res = await fetch(url, { ...options, headers });
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
-      throw new Error(`Server connection unavailable (${res.status})`);
+      const err: any = new Error(`Server connection unavailable (${res.status})`);
+      err.status = res.status;
+      throw err;
     }
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.message || `Request failed with status ${res.status}`);
+      const err: any = new Error(data.message || `Request failed with status ${res.status}`);
+      err.status = res.status;
+      throw err;
     }
     return data;
   } catch (err: any) {
@@ -53,6 +57,11 @@ export const api = {
     login: (body: { email: string; password: string }) =>
       request<{ success: boolean; message: string; token: string; user: any }>('/auth/login', {
         method: 'POST',
+        body: JSON.stringify(body)
+      }),
+    updateProgress: (body: { courseProgress?: Record<string, number>; quizScores?: Record<string, number> }) =>
+      request<{ success: boolean; user: any }>('/auth/progress', {
+        method: 'PATCH',
         body: JSON.stringify(body)
       }),
     adminLogin: (body: { email: string; password: string }) =>

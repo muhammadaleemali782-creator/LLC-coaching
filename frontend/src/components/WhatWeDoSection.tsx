@@ -42,7 +42,7 @@ export const WhatWeDoSection: React.FC = () => {
             {cards.map((card, idx) => (
               <div
                 key={idx}
-                className={`bg-white rounded-3xl p-6 shadow-soft hover:shadow-card-hover border border-slate-100/80 transition-all duration-300 transform hover:-translate-y-1.5 flex flex-col justify-between text-center sm:text-left ${
+                className={`bg-white rounded-3xl p-6 shadow-card-clean hover:shadow-learner-lg border border-slate-100/80 transition-all duration-300 transform hover:-translate-y-1.5 flex flex-col justify-between text-center sm:text-left ${
                   idx === 1 ? 'sm:-translate-y-4' : ''
                 }`}
               >
@@ -66,7 +66,7 @@ export const WhatWeDoSection: React.FC = () => {
 
                 <button
                   onClick={() => navigateTo(card.target)}
-                  className="text-xs font-bold text-brand-orange hover:text-orange-700 uppercase tracking-wider flex items-center justify-center sm:justify-start gap-1 pt-3 border-t border-slate-100 transition-colors"
+                  className="text-xs font-bold text-[#0066FF] hover:text-[#0048B3] uppercase tracking-wider flex items-center justify-center sm:justify-start gap-1 pt-3 border-t border-slate-100 transition-colors cursor-pointer"
                 >
                   <span>READ MORE</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -77,7 +77,7 @@ export const WhatWeDoSection: React.FC = () => {
 
           {/* Right Column: Editorial "What We Do" Matching Reference */}
           <div className="lg:col-span-5 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-orange uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0066FF] uppercase tracking-wider">
               <Compass className="w-4 h-4" />
               <span>Pedagogy & Child Psychology</span>
             </div>
@@ -98,7 +98,7 @@ export const WhatWeDoSection: React.FC = () => {
             <div className="pt-2 flex items-center justify-center lg:justify-start gap-3">
               <button
                 onClick={() => navigateTo('courses')}
-                className="w-12 h-12 rounded-full border-2 border-slate-300 hover:border-brand-orange hover:bg-brand-orange hover:text-white text-slate-700 flex items-center justify-center transition-all shadow-sm group"
+                className="w-12 h-12 rounded-full border-2 border-slate-300 hover:border-[#0066FF] hover:bg-[#0066FF] hover:text-white text-slate-700 flex items-center justify-center transition-all shadow-sm group cursor-pointer"
                 title="Explore Programs"
               >
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />

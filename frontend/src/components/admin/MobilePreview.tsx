@@ -76,7 +76,7 @@ export const MobilePreview: React.FC = () => {
 
           {/* Iframe Loading Public Application */}
           <iframe
-            src="/"
+            src="./index.html?mode=student"
             title="LCC Coaching Live Emulator"
             className="w-full h-full border-none"
           />

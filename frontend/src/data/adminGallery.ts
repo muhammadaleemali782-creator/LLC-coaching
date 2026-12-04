@@ -5,7 +5,7 @@ export const ADMIN_GALLERY_ITEMS: GalleryItem[] = [
     "id": "gal-1789898602607",
     "title": "\ud83c\uddee\ud83c\uddf3 Independence Day Celebration!",
     "category": "events",
-    "imageUrl": "/assets/admin_gallery_1.jpg",
+    "imageUrl": "./assets/admin_gallery_1.jpg",
     "date": "2026-09-20",
     "description": "\ud83c\uddee\ud83c\uddf3 Independence Day Celebration \u2013 Students & Parents 2026 \ud83c\udf89\n\n\ud83d\udcc2 Category:\n\ud83c\udf8a Events & Celebrations\n\n\ud83d\udcc5 Event Date:\n\ud83c\uddee\ud83c\uddf3 15 August 2026\n\n\ud83d\udcdd Description:\n\n\ud83c\uddee\ud83c\uddf3\u2728 A beautiful glimpse of the Independence Day Celebration 2026 at Learning Coaching Center. \ud83c\udf89 Our students, parents and guests came together to celebrate the spirit of freedom, unity and patriotism. \ud83e\udde1\ud83e\udd0d\ud83d\udc9a\n\n\ud83d\udcda\u2764\ufe0f Together we celebrate, learn and create unforgettable memories. \ud83c\udf1f\n\ud83d\ude4f Jai Hind! \ud83c\uddee\ud83c\uddf3 Vande Mataram!"
   },

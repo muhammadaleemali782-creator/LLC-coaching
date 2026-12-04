@@ -423,8 +423,12 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
                 alt={slide.title}
                 className="w-full h-full object-cover object-center"
                 loading="lazy"
+                referrerPolicy="no-referrer"
                 onError={(e: any) => {
-                  e.currentTarget.src = '/assets/admin_gallery_1.jpg';
+                  if (!e.currentTarget.dataset.fb) {
+                    e.currentTarget.dataset.fb = '1';
+                    e.currentTarget.src = './assets/admin_gallery_1.jpg';
+                  }
                 }}
               />
               <div
@@ -1017,7 +1021,7 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
                 { id: 'secondary', label: 'Class 9–10' },
                 { id: 'senior', label: 'Class 11–12' },
                 { id: 'computer', label: 'Computer DCA' },
-                { id: 'language', label: 'Spoken English' },
+                { id: 'spoken', label: 'Spoken English' },
                 { id: 'primary', label: 'Primary (1–5)' },
                 { id: 'middle', label: 'Middle (6–8)' }
               ].map(cat => {
@@ -1239,7 +1243,7 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
                 { id: 'all', label: 'All Photos' },
                 { id: 'toppers', label: 'Toppers' },
                 { id: 'classroom', label: 'Classrooms' },
-                { id: 'event', label: 'Events & Labs' },
+                { id: 'events', label: 'Events & Labs' },
                 { id: 'students', label: 'Debates & Skills' }
               ].map(cat => (
                 <button
@@ -1259,8 +1263,12 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
 
             {/* Photo Grid */}
             <div className="p-4 overflow-y-auto grid grid-cols-2 gap-2.5 flex-1">
-              {(galleryItems && galleryItems.length > 0 ? galleryItems : [])
-                .filter(item => galleryCategoryFilter === 'all' || item.category === galleryCategoryFilter)
+              {(galleryItems && galleryItems.length > 0 ? galleryItems : ADMIN_GALLERY_ITEMS)
+                .filter(item => {
+                  if (galleryCategoryFilter === 'all') return true;
+                  if (galleryCategoryFilter === 'events') return item.category === 'events' || item.category === 'event';
+                  return item.category === galleryCategoryFilter;
+                })
                 .map(item => (
                   <div
                     key={item.id}
@@ -1273,6 +1281,13 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
                         alt={item.title}
                         className="w-full h-full object-cover"
                         loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={(e: any) => {
+                          if (!e.currentTarget.dataset.fb) {
+                            e.currentTarget.dataset.fb = '1';
+                            e.currentTarget.src = './assets/admin_gallery_1.jpg';
+                          }
+                        }}
                       />
                     </div>
                     <div className="p-2">
@@ -1315,6 +1330,13 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
                 src={selectedPhotoForModal.imageUrl}
                 alt={selectedPhotoForModal.title}
                 className="w-full h-full object-contain max-h-[60vh] mx-auto"
+                referrerPolicy="no-referrer"
+                onError={(e: any) => {
+                  if (!e.currentTarget.dataset.fb) {
+                    e.currentTarget.dataset.fb = '1';
+                    e.currentTarget.src = './assets/admin_gallery_1.jpg';
+                  }
+                }}
               />
             </div>
 

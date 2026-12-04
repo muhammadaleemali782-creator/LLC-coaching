@@ -13,7 +13,7 @@ export const InstagramSection: React.FC = () => {
     if (post.id === 'insta-3' || (post.title || '').toLowerCase().includes('debate') || post.imageUrl?.includes('moss') || post.imageUrl?.includes('forest')) {
       return {
         ...post,
-        imageUrl: '/assets/debate.jpg'
+        imageUrl: './assets/debate.jpg'
       };
     }
     return post;
@@ -51,6 +51,13 @@ export const InstagramSection: React.FC = () => {
                 <img
                   src={post.imageUrl}
                   alt={post.title || post.caption || 'LCC Instagram Post'}
+                  referrerPolicy="no-referrer"
+                  onError={(e: any) => {
+                    if (!e.currentTarget.dataset.fb) {
+                      e.currentTarget.dataset.fb = '1';
+                      e.currentTarget.src = './assets/debate.jpg';
+                    }
+                  }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">

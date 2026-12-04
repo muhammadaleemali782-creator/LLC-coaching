@@ -14,13 +14,8 @@ import {
   Image,
   Bell,
   Menu,
-  X,
-  Palette,
-  ChevronDown,
-  Sun,
-  Moon
+  X
 } from 'lucide-react';
-import { ColorTheme } from '../types';
 import { NoticeTicker } from './NoticeTicker';
 import defaultLogo from '../assets/logo.jpg';
 
@@ -38,10 +33,6 @@ export const Navbar: React.FC = () => {
     logoutStaff,
     notices,
     websiteSettings,
-    colorTheme,
-    setColorTheme,
-    theme,
-    toggleTheme,
     setIsLiveSupportChatOpen,
     showToast
   } = useApp();
@@ -50,17 +41,8 @@ export const Navbar: React.FC = () => {
   const cleanPhone = contactPhone.replace(/[^0-9]/g, '');
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
 
   const importantNoticesCount = notices.filter(n => n.isImportant).length;
-
-  const themes: { id: ColorTheme; label: string; bg: string; border: string }[] = [
-    { id: 'cobalt', label: 'Cobalt (Default)', bg: 'bg-[#0066FF]', border: 'border-[#0066FF]' },
-    { id: 'emerald', label: 'Emerald Mint', bg: 'bg-emerald-600', border: 'border-emerald-600' },
-    { id: 'purple', label: 'Royal Purple', bg: 'bg-purple-600', border: 'border-purple-600' },
-    { id: 'sunset', label: 'Sunset Amber', bg: 'bg-amber-600', border: 'border-amber-600' },
-    { id: 'midnight', label: 'Midnight Blue', bg: 'bg-slate-900', border: 'border-slate-900' }
-  ];
 
   const navItems = [
     { label: 'Home', view: 'home' as const, anchor: 'home' },

@@ -83,7 +83,7 @@ export const Hero: React.FC = () => {
               { label: 'Notices', icon: '📢', desc: 'Exams & News', onClick: () => navigateTo('notices', 'notices-section'), color: 'from-purple-500 to-violet-600' },
               { label: 'Toppers', icon: '🏆', desc: 'Merit List', onClick: () => navigateTo('reviews', 'reviews-section'), color: 'from-yellow-400 to-amber-600' },
               { label: 'Gurus', icon: '👨‍🏫', desc: 'Faculty Team', onClick: () => navigateTo('home', 'about-section'), color: 'from-cyan-500 to-blue-600' },
-              { label: 'Ask Doubt', icon: '💬', desc: '1:1 WhatsApp', onClick: () => window.open(`https://wa.me/919250703092`, '_blank'), color: 'from-emerald-500 to-green-600' }
+              { label: 'Ask Doubt', icon: '💬', desc: '1:1 WhatsApp', onClick: () => { const digits = (websiteSettings?.contactPhone || '919250703092').replace(/[^0-9]/g, ''); window.open(`https://wa.me/${digits.length === 10 ? '91' + digits : digits}`, '_blank'); }, color: 'from-emerald-500 to-green-600' }
             ].map((tile, i) => (
               <button
                 key={i}
@@ -209,6 +209,13 @@ export const Hero: React.FC = () => {
                     <img
                       src={slide.imageUrl}
                       alt={slide.title}
+                      referrerPolicy="no-referrer"
+                      onError={(e: any) => {
+                        if (!e.currentTarget.dataset.fb) {
+                          e.currentTarget.dataset.fb = '1';
+                          e.currentTarget.src = './assets/admin_gallery_1.jpg';
+                        }
+                      }}
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
@@ -291,13 +298,13 @@ export const Hero: React.FC = () => {
                     <div className="text-center space-y-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
                       <div className="w-24 h-24 mx-auto rounded-xl overflow-hidden border-2 border-[#0B3B95] shadow-md bg-slate-900">
                         <img
-                          src={websiteSettings?.visualOverrides?.['div#hero-leadership-box > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > img:nth-of-type(1)']?.value || websiteSettings?.directorPhotoUrl || "/assets/founder.png"}
+                          src={websiteSettings?.visualOverrides?.['div#hero-leadership-box > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > img:nth-of-type(1)']?.value || websiteSettings?.directorPhotoUrl || "./assets/founder.png"}
                           alt={directorName}
                           decoding="async"
                           onContextMenu={(e: any) => e.preventDefault()}
                           onDragStart={(e: any) => e.preventDefault()}
                           onError={(e: any) => {
-                            e.target.src = '/assets/founder.png';
+                            e.target.src = './assets/founder.png';
                           }}
                           className="w-full h-full object-cover object-top protected-media select-none"
                         />

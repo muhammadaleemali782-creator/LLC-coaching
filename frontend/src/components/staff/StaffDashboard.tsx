@@ -281,7 +281,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
                   type="email"
                   value={loginEmail}
                   onChange={e => setLoginEmail(e.target.value)}
-                  placeholder="e.g. rajesh@lcc.edu"
+                  placeholder="e.g. faculty@lcc.edu"
                   className="w-full bg-slate-800/80 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-primary-500 transition-colors"
                   required
                 />
@@ -1048,7 +1048,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
                       type="tel"
                       value={phone}
                       onChange={e => setPhone(e.target.value)}
-                      placeholder="+91 9876543210"
+                      placeholder="+91 9250703092"
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-primary-500"
                       required
                     />

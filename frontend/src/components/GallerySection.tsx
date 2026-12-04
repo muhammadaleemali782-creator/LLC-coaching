@@ -76,7 +76,8 @@ export const GallerySection: React.FC = () => {
   };
 
   return (
-    <section id="gallery" className="py-20 bg-gradient-to-b from-[#F0F7FF]/60 via-white to-white relative overflow-hidden">
+    <section id="gallery-section" className="py-20 bg-gradient-to-b from-[#F0F7FF]/60 via-white to-white relative overflow-hidden">
+      <span id="gallery" className="sr-only" aria-hidden="true" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
 
         {/* Header */}
@@ -141,9 +142,15 @@ export const GallerySection: React.FC = () => {
                     alt={item.title || 'Campus Moment'}
                     loading="lazy"
                     decoding="async"
+                    referrerPolicy="no-referrer"
                     onContextMenu={e => e.preventDefault()}
                     onDragStart={e => e.preventDefault()}
-                    onError={(e: any) => { e.target.style.display = 'none'; }}
+                    onError={(e: any) => {
+                      if (!e.currentTarget.dataset.fb) {
+                        e.currentTarget.dataset.fb = '1';
+                        e.currentTarget.src = './assets/admin_gallery_1.jpg';
+                      }
+                    }}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 filter brightness-95 protected-media select-none"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
@@ -298,6 +305,13 @@ export const GallerySection: React.FC = () => {
                 <img
                   src={normalizeImageUrl(activePhoto.imageUrl)}
                   alt={activePhoto.title}
+                  referrerPolicy="no-referrer"
+                  onError={(e: any) => {
+                    if (!e.currentTarget.dataset.fb) {
+                      e.currentTarget.dataset.fb = '1';
+                      e.currentTarget.src = './assets/admin_gallery_1.jpg';
+                    }
+                  }}
                   onContextMenu={e => e.preventDefault()}
                   onDragStart={e => e.preventDefault()}
                   className="max-h-[72vh] max-w-[92vw] sm:max-w-[85vw] object-contain rounded-2xl shadow-2xl border border-neutral-800 protected-media select-none pointer-events-auto"

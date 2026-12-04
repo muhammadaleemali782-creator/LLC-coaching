@@ -5,7 +5,7 @@ import { Youtube, Instagram } from './SocialIcons';
 import { getGoogleMapEmbedUrl, getGoogleMapAppUrl } from '../utils/mapUtils';
 
 export const ContactSection: React.FC = () => {
-  const { showToast, websiteSettings } = useApp();
+  const { showToast, websiteSettings, submitAdmissionInquiry } = useApp();
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
   const [sent, setSent] = useState(false);
 
@@ -17,14 +17,26 @@ export const ContactSection: React.FC = () => {
   const mapEmbedUrl = getGoogleMapEmbedUrl(websiteSettings?.googleMapsEmbedUrl, address);
   const mapAppUrl = getGoogleMapAppUrl(websiteSettings?.googleMapsEmbedUrl, address);
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.phone) {
       showToast('Please enter your Name and Mobile Number.', 'warning');
       return;
     }
-    setSent(true);
-    showToast(`Your message has been sent to ${director} & counseling desk.`, 'success');
+    try {
+      await submitAdmissionInquiry({
+        studentName: form.name,
+        parentName: 'Website Contact Form',
+        phone: form.phone,
+        email: form.email || 'no-email@lcc.edu',
+        currentClass: 'General Counseling',
+        targetCourse: 'Counseling Callback',
+        message: form.message || 'Callback requested via Contact Us form.'
+      });
+      setSent(true);
+    } catch {
+      showToast('Failed to send inquiry. Please call us directly.', 'error');
+    }
   };
 
   return (

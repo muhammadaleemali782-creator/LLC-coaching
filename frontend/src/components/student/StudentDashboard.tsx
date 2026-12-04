@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { triggerOfficialPrint } from '../../utils/printHelper';
 import {
   GraduationCap,
   BookOpen,
@@ -51,6 +52,7 @@ export const StudentDashboard: React.FC = () => {
     videos,
     mockTests,
     updateStudentProgress,
+    submitQuizScore,
     setSelectedDocForPreview,
     setSelectedVideoForPlayer,
     showToast,
@@ -66,6 +68,7 @@ export const StudentDashboard: React.FC = () => {
   const [userAnswers, setUserAnswers] = useState<{ [qId: number]: number }>({});
   const [testSubmitted, setTestSubmitted] = useState(false);
   const [testScore, setTestScore] = useState(0);
+  const [timeRemainingSec, setTimeRemainingSec] = useState<number | null>(null);
 
   // Change Password State
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
@@ -223,31 +226,50 @@ export const StudentDashboard: React.FC = () => {
   };
 
   const handleSubmitTest = () => {
-    if (!activeTest) return;
-    let score = 0;
+    if (!activeTest || testSubmitted) return;
+    const totalQs = activeTest.questions?.length || 1;
+    let correctCount = 0;
     activeTest.questions.forEach((q: any) => {
       if (userAnswers[q.id] === q.correctOption) {
-        score += 1;
+        correctCount += 1;
       }
     });
-    setTestScore(score);
-    setTestSubmitted(true);
+    const marksPerQ = (activeTest.totalMarks || totalQs) / totalQs;
+    const earnedMarks = Math.round(correctCount * marksPerQ);
+    const percentage = Math.round((correctCount / totalQs) * 100);
 
-    if (score >= activeTest.passingMarks) {
+    setTestScore(earnedMarks);
+    setTestSubmitted(true);
+    submitQuizScore(activeTest.id, percentage);
+
+    if (earnedMarks >= activeTest.passingMarks) {
       try {
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
       } catch (e) {}
-      showToast(`Congratulations! You scored ${score}/${activeTest.totalMarks} Marks. Passed with distinction!`, 'success');
+      showToast(`Passed! ${earnedMarks}/${activeTest.totalMarks} Marks (${percentage}%).`, 'success');
       if (activeCourse) {
-        updateStudentProgress(activeCourse.id, 25);
+        const currentProg = currentStudent.courseProgress?.[activeCourse.id] || 0;
+        updateStudentProgress(activeCourse.id, Math.max(currentProg, percentage >= 80 ? 100 : 50));
       }
     } else {
-      showToast(`You scored ${score}/${activeTest.totalMarks} Marks. Review explanations and try again!`, 'info');
+      showToast(`Scored ${earnedMarks}/${activeTest.totalMarks} Marks (${percentage}%). Min ${activeTest.passingMarks} marks required to pass.`, 'info');
     }
   };
 
+  useEffect(() => {
+    if (!activeTest || testSubmitted || timeRemainingSec === null) return;
+    if (timeRemainingSec <= 0) {
+      handleSubmitTest();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTimeRemainingSec(prev => (prev !== null ? Math.max(0, prev - 1) : null));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [activeTest, testSubmitted, timeRemainingSec]);
+
   const handlePrintCertificate = () => {
-    window.print();
+    triggerOfficialPrint();
   };
 
   const handleChangePasswordSubmit = async (e: React.FormEvent) => {
@@ -611,8 +633,8 @@ export const StudentDashboard: React.FC = () => {
                                 targetClass: item.targetClass || 'All Classes',
                                 duration: item.duration || '15 min',
                                 instructor: `Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}`,
-                                thumbnail: '/logo.jpg',
-                                youtubeUrl: 'https://www.youtube.com/watch?v=kJQP7kiw5Fk',
+                                thumbnail: './logo.jpg',
+                                youtubeUrl: videos[0]?.youtubeUrl || 'https://www.youtube.com/watch?v=t1a9Kmd_cS8',
                                 views: '120 views',
                                 dateAdded: '2026-09-01'
                               });
@@ -630,7 +652,7 @@ export const StudentDashboard: React.FC = () => {
                                 subject: item.subject || 'Notes',
                                 chapter: 'Curriculum Unit',
                                 pages: item.pages || 5,
-                                downloadUrl: '/assets/sample_notes.pdf',
+                                downloadUrl: './assets/sample_notes.pdf',
                                 isPremium: false,
                                 fileType: 'pdf',
                                 dateAdded: '2026-09-01',
@@ -811,18 +833,26 @@ export const StudentDashboard: React.FC = () => {
                       </div>
                       <h4 className="text-base font-black text-slate-900">{test.title}</h4>
                       
-                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-600">Total Marks: {test.totalMarks}</span>
+                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-bold text-slate-600 block">Total Marks: {test.totalMarks} (Pass: {test.passingMarks})</span>
+                          {currentStudent.quizScores?.[test.id] !== undefined && (
+                            <span className="text-[11px] font-extrabold text-emerald-600">
+                              Last Attempt: {currentStudent.quizScores[test.id]}%
+                            </span>
+                          )}
+                        </div>
                         <button
                           onClick={() => {
                             setActiveTest(test);
                             setUserAnswers({});
                             setTestSubmitted(false);
                             setTestScore(0);
+                            setTimeRemainingSec((test.durationMinutes || 10) * 60);
                           }}
-                          className="px-5 py-2.5 rounded-full bg-[#0066FF] text-white text-xs font-bold shadow-sm"
+                          className="px-5 py-2.5 rounded-full bg-[#0066FF] hover:bg-[#0048B3] text-white text-xs font-bold shadow-sm cursor-pointer"
                         >
-                          Start Test
+                          {currentStudent.quizScores?.[test.id] !== undefined ? 'Retake Test' : 'Start Test'}
                         </button>
                       </div>
                     </div>
@@ -832,17 +862,31 @@ export const StudentDashboard: React.FC = () => {
             ) : (
               /* Test Runner UI */
               <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-10 shadow-card-clean space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
                     <span className="text-xs font-bold text-[#0066FF] uppercase">{activeTest.subject}</span>
                     <h3 className="text-xl font-black text-slate-900">{activeTest.title}</h3>
                   </div>
-                  <button
-                    onClick={() => setActiveTest(null)}
-                    className="px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold"
-                  >
-                    Exit Test
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    {!testSubmitted && timeRemainingSec !== null && (
+                      <span className={`px-3 py-1.5 rounded-full text-xs font-mono font-black border ${
+                        timeRemainingSec <= 60
+                          ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse'
+                          : 'bg-blue-50 text-[#0066FF] border-blue-200'
+                      }`}>
+                        ⏱ {String(Math.floor(timeRemainingSec / 60)).padStart(2, '0')}:{String(timeRemainingSec % 60).padStart(2, '0')}
+                      </span>
+                    )}
+                    <span className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
+                      {Object.keys(userAnswers).length}/{activeTest.questions.length} Answered
+                    </span>
+                    <button
+                      onClick={() => { setActiveTest(null); setTimeRemainingSec(null); }}
+                      className="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold cursor-pointer"
+                    >
+                      Exit Test
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-6">
@@ -892,19 +936,43 @@ export const StudentDashboard: React.FC = () => {
                 {!testSubmitted ? (
                   <button
                     onClick={handleSubmitTest}
-                    className="w-full py-4 rounded-full bg-[#0066FF] text-white font-black text-xs uppercase tracking-wider shadow-md shadow-blue-500/25"
+                    className="w-full py-4 rounded-full bg-[#0066FF] hover:bg-[#0048B3] text-white font-black text-xs uppercase tracking-wider shadow-md shadow-blue-500/25 cursor-pointer"
                   >
-                    Submit Test & Calculate Score
+                    Submit Test &amp; Calculate Score
                   </button>
                 ) : (
-                  <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
-                    <h4 className="text-lg font-black text-slate-900">Your Score: {testScore} / {activeTest.totalMarks} Marks</h4>
-                    <button
-                      onClick={() => setActiveTest(null)}
-                      className="px-6 py-2.5 rounded-full bg-[#0066FF] text-white text-xs font-bold shadow-sm"
-                    >
-                      Back to All Tests
-                    </button>
+                  <div className={`p-6 rounded-2xl border text-center space-y-3 ${
+                    testScore >= activeTest.passingMarks
+                      ? 'bg-emerald-50 border-emerald-200'
+                      : 'bg-amber-50 border-amber-200'
+                  }`}>
+                    <h4 className="text-lg font-black text-slate-900">
+                      Your Score: {testScore} / {activeTest.totalMarks} Marks ({Math.round((testScore / (activeTest.totalMarks || 1)) * 100)}%)
+                    </h4>
+                    <p className={`text-xs font-bold ${testScore >= activeTest.passingMarks ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {testScore >= activeTest.passingMarks
+                        ? `Passed! (Passing threshold: ${activeTest.passingMarks} marks)`
+                        : `Needs Review — Minimum ${activeTest.passingMarks} marks required to pass.`}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                      <button
+                        onClick={() => {
+                          setUserAnswers({});
+                          setTestSubmitted(false);
+                          setTestScore(0);
+                          setTimeRemainingSec((activeTest.durationMinutes || 10) * 60);
+                        }}
+                        className="px-5 py-2.5 rounded-full bg-white border border-slate-300 text-slate-800 text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        Retake Test
+                      </button>
+                      <button
+                        onClick={() => { setActiveTest(null); setTimeRemainingSec(null); }}
+                        className="px-6 py-2.5 rounded-full bg-[#0066FF] text-white text-xs font-bold shadow-sm cursor-pointer"
+                      >
+                        Back to All Tests
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1000,7 +1068,7 @@ export const StudentDashboard: React.FC = () => {
                       >
                         📖 Book (2 Pages)
                       </button>
-                      {(readingOfflineDoc.fileUrl?.toLowerCase().includes('.pdf') || readingOfflineDoc.fileUrl?.startsWith('data:application/pdf') || readingOfflineDoc.fileUrl === '/assets/sample_notes.pdf') && (
+                      {(readingOfflineDoc.fileUrl?.toLowerCase().includes('.pdf') || readingOfflineDoc.fileUrl?.startsWith('data:application/pdf') || readingOfflineDoc.fileUrl?.endsWith('sample_notes.pdf')) && (
                         <button
                           type="button"
                           onClick={() => setOfflineReaderMode('canvas')}
@@ -1078,7 +1146,7 @@ export const StudentDashboard: React.FC = () => {
                 </div>
 
                 {/* Reader Content */}
-                {offlineReaderMode === 'canvas' && (readingOfflineDoc.fileUrl?.toLowerCase().includes('.pdf') || readingOfflineDoc.fileUrl?.startsWith('data:application/pdf') || readingOfflineDoc.fileUrl === '/assets/sample_notes.pdf') ? (
+                {offlineReaderMode === 'canvas' && (readingOfflineDoc.fileUrl?.toLowerCase().includes('.pdf') || readingOfflineDoc.fileUrl?.startsWith('data:application/pdf') || readingOfflineDoc.fileUrl?.endsWith('sample_notes.pdf')) ? (
                   <div className="w-full h-[520px] rounded-2xl overflow-hidden shadow-inner border border-slate-200">
                     <PdfCanvasViewer 
                       url={readingOfflineDoc.fileUrl.startsWith('/') ? '.' + readingOfflineDoc.fileUrl : readingOfflineDoc.fileUrl} 
@@ -1464,7 +1532,7 @@ export const StudentDashboard: React.FC = () => {
               </div>
             ) : (
               /* 🎓 REDESIGNED WORLD-CLASS VERIFIED CERTIFICATE */
-              <div className="bg-white rounded-3xl p-8 sm:p-14 border-8 border-double border-[#0066FF] ring-4 ring-amber-400/80 shadow-2xl text-center space-y-6 relative max-w-4xl mx-auto overflow-hidden">
+              <div className="print-allowed bg-white rounded-3xl p-8 sm:p-14 border-8 border-double border-[#0066FF] ring-4 ring-amber-400/80 shadow-2xl text-center space-y-6 relative max-w-4xl mx-auto overflow-hidden">
                 {/* Background Watermark Seal */}
                 <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none">
                   <div className="w-96 h-96 rounded-full border-[20px] border-[#0066FF] flex items-center justify-center font-black text-8xl font-serif">
@@ -1479,7 +1547,7 @@ export const StudentDashboard: React.FC = () => {
                   </div>
                   <div>
                     <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-serif">
-                      LAKSHYA CAREER CLASSES (L.C.C.)
+                      {(websiteSettings?.instituteName || 'LEARNING COACHING CENTER (L.C.C.)').toUpperCase()}
                     </h2>
                     <span className="text-[11px] sm:text-xs text-amber-700 uppercase tracking-widest font-black block">
                       Government Registered Premier Academic & Computer Institute

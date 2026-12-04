@@ -124,6 +124,8 @@ export const login = async (req, res) => {
               designation: user.designation || 'Faculty Mentor',
               targetClass: user.targetClass,
               enrolledCourses: user.enrolledCourses || [],
+              courseProgress: user.courseProgress || {},
+              quizScores: user.quizScores || {},
               mustChangePassword: Boolean(user.mustChangePassword)
             }
           });
@@ -422,6 +424,28 @@ export const toggleUserStatus = async (req, res) => {
   });
 };
 
+// 8b. Delete User (Admin Only, cannot delete admin)
+export const deleteUser = async (req, res) => {
+  const { id } = req.params;
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const user = await UserModel.findOne({ id });
+      if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+      if (user.role === 'admin') return res.status(400).json({ success: false, message: 'Cannot delete admin account.' });
+      await UserModel.deleteOne({ id });
+      return res.json({ success: true, message: 'User deleted permanently.' });
+    }
+  } catch (err) {}
+
+  const db = getDB();
+  const user = (db.users || []).find(u => u.id === id);
+  if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
+  if (user.role === 'admin') return res.status(400).json({ success: false, message: 'Cannot delete admin account.' });
+  db.users = (db.users || []).filter(u => u.id !== id);
+  saveDB(db);
+  return res.json({ success: true, message: 'User deleted permanently.' });
+};
+
 // 9. Admin Reset Password for any Student
 export const adminResetPassword = async (req, res) => {
   const { id } = req.params;
@@ -521,4 +545,63 @@ export const updatePassword = async (req, res) => {
   saveDB(db);
 
   return res.json({ success: true, message: 'Password updated successfully! You can now log in.' });
+};
+
+// 11. Persist Student Course Progress & Mock Quiz Scores
+export const updateLearningProgress = async (req, res) => {
+  const userId = req.user?.id;
+  const userEmail = req.user?.email?.toLowerCase()?.trim();
+  const { courseProgress, quizScores } = req.body || {};
+
+  if (!userId && !userEmail) {
+    return res.status(401).json({ success: false, message: 'Authentication required.' });
+  }
+
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const user = await UserModel.findOne(userId ? { $or: [{ id: userId }, { email: userEmail }] } : { email: userEmail });
+      if (user) {
+        if (courseProgress && typeof courseProgress === 'object') {
+          user.courseProgress = { ...(user.courseProgress || {}), ...courseProgress };
+          user.markModified('courseProgress');
+        }
+        if (quizScores && typeof quizScores === 'object') {
+          user.quizScores = { ...(user.quizScores || {}), ...quizScores };
+          user.markModified('quizScores');
+        }
+        await user.save();
+        return res.json({
+          success: true,
+          user: {
+            id: user.id || user._id?.toString(),
+            email: user.email,
+            courseProgress: user.courseProgress || {},
+            quizScores: user.quizScores || {}
+          }
+        });
+      }
+    }
+  } catch (e) {}
+
+  const db = getDB();
+  const user = (db.users || []).find(u => (userId && u.id === userId) || (userEmail && u.email.toLowerCase() === userEmail));
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'Student account not found.' });
+  }
+  if (courseProgress && typeof courseProgress === 'object') {
+    user.courseProgress = { ...(user.courseProgress || {}), ...courseProgress };
+  }
+  if (quizScores && typeof quizScores === 'object') {
+    user.quizScores = { ...(user.quizScores || {}), ...quizScores };
+  }
+  saveDB(db);
+  return res.json({
+    success: true,
+    user: {
+      id: user.id,
+      email: user.email,
+      courseProgress: user.courseProgress || {},
+      quizScores: user.quizScores || {}
+    }
+  });
 };

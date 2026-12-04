@@ -11,8 +11,8 @@ export const ToastContainer: React.FC = () => {
     <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-md w-full px-4 pointer-events-none">
       {toasts.map(toast => {
         let Icon = Info;
-        let bgClass = 'bg-brand-card border-brand-border text-brand-textLight shadow-xl';
-        let iconColor = 'text-brand-cyan';
+        let bgClass = 'bg-slate-900 border-blue-500/40 text-white shadow-xl';
+        let iconColor = 'text-sky-400';
 
         if (toast.type === 'success') {
           Icon = CheckCircle2;

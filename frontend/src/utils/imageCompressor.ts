@@ -54,8 +54,18 @@ export const compressImageFile = (file: File, maxDimension = 900, quality = 0.82
 };
 
 /**
- * Automatically converts Google Drive sharing links into high-speed direct image URLs
+ * Automatically converts Google Drive / YouTube / Instagram sharing links into direct image URLs
+ * and ensures local root-relative paths (`/assets/...`, `/logo.jpg`) work inside both Web and Android APK `file://` WebView.
  */
+export const resolveAssetUrl = (url?: string): string => {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (/^\/(assets\/|logo\.jpg|favicon\.svg)/i.test(trimmed)) {
+    return `.${trimmed}`;
+  }
+  return trimmed;
+};
+
 export const normalizeImageUrl = (url: string): string => {
   if (!url) return '';
   const trimmed = url.trim();
@@ -78,6 +88,6 @@ export const normalizeImageUrl = (url: string): string => {
     return `https://images.weserv.nl/?url=${encodeURIComponent(`https://www.instagram.com/p/${igMatch[1]}/media/?size=l`)}`;
   }
 
-  return trimmed;
+  return resolveAssetUrl(trimmed);
 };
 

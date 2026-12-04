@@ -5,7 +5,8 @@ import { Youtube } from './SocialIcons';
 import { formatViewCount } from '../utils/mediaExtractor';
 
 export const YouTubeSection: React.FC = () => {
-  const { videos, setSelectedVideoForPlayer, websiteSettings, isInitialSyncLoading } = useApp();
+  const { videos, setSelectedVideoForPlayer, websiteSettings, socialLinks, isInitialSyncLoading } = useApp();
+  const youtubeChannelUrl = socialLinks.find(s => s.platform === 'youtube' && s.isEnabled)?.url || 'https://youtube.com/@lcc-coaching';
 
   return (
     <section id="videos-section" className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 bg-white dark:bg-slate-950 border-t border-slate-200/80 dark:border-slate-800 relative transition-colors">
@@ -28,7 +29,7 @@ export const YouTubeSection: React.FC = () => {
 
           <div className="flex items-center gap-2">
             <a
-              href="https://www.youtube.com"
+              href={youtubeChannelUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider shadow-md shadow-rose-500/20 flex items-center gap-2 transition-all cursor-pointer"

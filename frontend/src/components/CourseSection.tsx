@@ -37,7 +37,7 @@ export const CourseSection: React.FC = () => {
     if (!c.image) {
       return {
         ...c,
-        image: '/assets/debate.jpg'
+        image: './assets/debate.jpg'
       };
     }
     return c;
@@ -256,7 +256,7 @@ export const CourseSection: React.FC = () => {
                   loading="lazy"
                   decoding="async"
                   onError={(e: any) => {
-                    e.target.src = '/assets/debate.jpg';
+                    e.target.src = './assets/debate.jpg';
                   }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
@@ -278,7 +278,7 @@ export const CourseSection: React.FC = () => {
                   </span>
                   <div className="flex items-center gap-1 bg-amber-400/90 text-slate-950 px-2 py-0.5 rounded-lg text-[11px] font-black">
                     <Star className="w-3 h-3 fill-slate-950" />
-                    <span>4.9</span>
+                    <span>{course.rating || 4.9}</span>
                   </div>
                 </div>
               </div>

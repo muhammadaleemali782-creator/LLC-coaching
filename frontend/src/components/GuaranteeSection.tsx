@@ -132,12 +132,12 @@ export const GuaranteeSection: React.FC = () => {
               <ArrowRight className="w-4 h-4" />
             </button>
             <a
-              href="https://wa.me/919876543210"
+              href={`https://wa.me/${((websiteSettings?.contactPhone || '919250703092').replace(/[^0-9]/g, '').length === 10 ? '91' : '') + (websiteSettings?.contactPhone || '919250703092').replace(/[^0-9]/g, '')}`}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 font-bold text-xs uppercase tracking-wider text-center transition-colors"
             >
-              Talk to Aman Sir
+              Talk to {(websiteSettings?.directorName || 'Aman').split(' ')[0]} Sir
             </a>
           </div>
 

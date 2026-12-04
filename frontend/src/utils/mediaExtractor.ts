@@ -88,7 +88,7 @@ export const extractThumbnailFromUrl = (url: string, platform?: VideoPlatform): 
   const videoId = extractVideoId(trimmed, resolvedPlatform);
 
   if (resolvedPlatform === 'youtube') {
-    const id = videoId || 'kJQP7kiw5Fk';
+    const id = videoId || 't1a9Kmd_cS8';
     return "https://img.youtube.com/vi/" + id + "/hqdefault.jpg";
   }
 

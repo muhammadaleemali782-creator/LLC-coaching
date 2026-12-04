@@ -45,6 +45,42 @@ import { StudentGoalModal } from './components/modals/StudentGoalModal';
 import { OfflineVaultModal } from './components/common/OfflineVaultModal';
 import { saveOfflineDoc } from './utils/offlineStorage';
 
+const VIEW_HASH_MAP: Record<string, any> = {
+  '#courses': 'courses',
+  '#courses-section': 'courses',
+  '#batches': 'batches',
+  '#batches-section': 'batches',
+  '#study-material': 'study-material',
+  '#study-material-section': 'study-material',
+  '#syllabus': 'syllabus',
+  '#syllabus-section': 'syllabus',
+  '#videos': 'videos',
+  '#videos-section': 'videos',
+  '#reviews': 'reviews',
+  '#reviews-section': 'reviews',
+  '#gallery': 'gallery',
+  '#gallery-section': 'gallery',
+  '#notices': 'notices',
+  '#notices-section': 'notices',
+  '#admission': 'admission',
+  '#admission-section': 'admission',
+  '#contact': 'contact',
+  '#contact-section': 'contact',
+  '#student-portal': 'student-portal',
+  '#staff-portal': 'staff-portal',
+  '#admin-panel': 'admin-panel',
+  '#admin-portal': 'admin-panel'
+};
+
+const resolveViewFromLocation = () => {
+  if (typeof window === 'undefined') return null;
+  const hash = window.location.hash.toLowerCase();
+  if (VIEW_HASH_MAP[hash]) return VIEW_HASH_MAP[hash];
+  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  const asHash = path ? `#${path.slice(1)}` : '';
+  return VIEW_HASH_MAP[asHash] || null;
+};
+
 const MainContent: React.FC = () => {
   const {
     activeView,
@@ -98,9 +134,26 @@ const MainContent: React.FC = () => {
     };
   }, [navigateTo, setIsLiveSupportChatOpen, setSelectedCourseForPayment, setSelectedDocForPreview, selectedDocForPreview, courses]);
 
+  // Sync URL hash / path routes (e.g. #courses, #staff-portal, #admin-portal)
+  React.useEffect(() => {
+    const syncRoute = () => {
+      const targetView = resolveViewFromLocation();
+      if (targetView) navigateTo(targetView);
+    };
+    syncRoute();
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
+  }, []);
+
   // On Mobile App Open (< 1024px): Immediately prompt Login / Register if user is not authenticated
   React.useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      const targetView = resolveViewFromLocation();
+      if (targetView === 'staff-portal' || targetView === 'admin-panel') return;
       const hasStudent = localStorage.getItem('lcc_student_session');
       const hasAdmin = localStorage.getItem('lcc_admin_authenticated') === 'true';
       const hasStaff = localStorage.getItem('lcc_staff_session');
@@ -172,12 +225,45 @@ const MainContent: React.FC = () => {
         </div>
 
         <main className={activeView !== 'admin-panel' ? 'pb-0 lg:pb-16' : ''}>
+          {isMobileScreen && activeView !== 'home' && activeView !== 'admin-panel' && (
+            <div className="sticky top-0 z-40 lg:hidden bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2.5 flex items-center justify-between shadow-xs">
+              <button
+                type="button"
+                onClick={() => navigateTo('home')}
+                className="flex items-center gap-1.5 text-xs font-bold text-[#0066FF] bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to App</span>
+              </button>
+              <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+                {activeView.replace('-', ' ')}
+              </span>
+            </div>
+          )}
+
           {activeView === 'home' && (
             <>
               {/* Mobile View: Dedicated Physics Wallah Mobile App Experience */}
               {isMobileScreen ? (
                 <div className="w-full max-w-full overflow-x-hidden">
-                  {!isAuthenticated ? null : (
+                  {!isAuthenticated ? (
+                    <div className="min-h-[82vh] flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#F0F7FF] to-white">
+                      <img src="./logo.jpg" alt="L.C.C. Logo" className="w-16 h-16 rounded-2xl object-cover shadow-md border border-blue-200 mb-4" />
+                      <h2 className="text-xl font-black text-slate-900 mb-1">
+                        {websiteSettings?.instituteName || 'Learning Coaching Center (L.C.C.)'}
+                      </h2>
+                      <p className="text-xs text-slate-500 mb-5 max-w-xs">
+                        Sign in to access batches, free PDF Study Vault, Mock Tests &amp; Video Lectures.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsStudentAuthModalOpen(true)}
+                        className="px-6 py-3 rounded-2xl bg-[#0066FF] hover:bg-[#0048B3] text-white font-bold text-sm shadow-lg cursor-pointer"
+                      >
+                        Sign In / Create Account
+                      </button>
+                    </div>
+                  ) : (
                     <MobileAppHome
                       onOpenDrawer={() => setIsDrawerOpen(true)}
                       onOpenGoalModal={() => setIsGoalModalOpen(true)}
@@ -240,7 +326,7 @@ const MainContent: React.FC = () => {
           )}
 
           {activeView === 'notices' && (
-            <div className="pt-6 max-w-5xl mx-auto px-4 py-8">
+            <div id="notices-section" className="pt-6 max-w-5xl mx-auto px-4 py-8">
               <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-200">
                 <div className="flex items-center gap-3">
                   <div className="p-3 rounded-2xl bg-[#0066FF] text-white shadow-md">
@@ -394,14 +480,28 @@ const AdminApp: React.FC = () => {
   );
 };
 
+const resolveAppMode = (): 'student' | 'staff' | 'admin' => {
+  if (typeof window === 'undefined') return 'student';
+  const params = new URLSearchParams(window.location.search);
+  const m = (params.get('mode') || params.get('app') || '').toLowerCase();
+  const h = window.location.hash.toLowerCase();
+  const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  if (m === 'staff' || h === '#staff' || p === '/staff') return 'staff';
+  if (m === 'admin' || h === '#admin' || p === '/admin') return 'admin';
+  return 'student';
+};
+
 const AppRouter: React.FC = () => {
-  const appMode = React.useMemo<'student' | 'staff' | 'admin'>(() => {
-    if (typeof window === 'undefined') return 'student';
-    const params = new URLSearchParams(window.location.search);
-    const m = (params.get('mode') || params.get('app') || '').toLowerCase();
-    if (m === 'staff' || window.location.hash.toLowerCase() === '#staff') return 'staff';
-    if (m === 'admin' || window.location.hash.toLowerCase() === '#admin') return 'admin';
-    return 'student';
+  const [appMode, setAppMode] = React.useState<'student' | 'staff' | 'admin'>(resolveAppMode);
+
+  React.useEffect(() => {
+    const syncMode = () => setAppMode(resolveAppMode());
+    window.addEventListener('hashchange', syncMode);
+    window.addEventListener('popstate', syncMode);
+    return () => {
+      window.removeEventListener('hashchange', syncMode);
+      window.removeEventListener('popstate', syncMode);
+    };
   }, []);
 
   if (appMode === 'staff') return <StaffApp />;

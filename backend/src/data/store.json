@@ -4,7 +4,7 @@
       "id": "usr-admin",
       "name": "Aman Singh Gautam (Director)",
       "email": "admin@lcc.edu",
-      "phone": "+919876543210",
+      "phone": "+919250703092",
       "passwordHash": "$2b$10$Q0RggqZwZ9wk/GWYpMxZ4.4FT7ZiqUk3zBOrQltOhAobwa1yhrr4K",
       "role": "admin",
       "targetClass": "Admin",
@@ -46,7 +46,7 @@
       "id": "ad-feed-1",
       "title": "\ud83d\udde3\ufe0f English Fluency & Stage Public Speaking Bootcamp",
       "description": "Overcome stage fright in 30 days with daily interactive GD sessions led by Aman Singh Gautam.",
-      "imageUrl": "/assets/debate.jpg",
+      "imageUrl": "./assets/debate.jpg",
       "destinationUrl": "#courses-section",
       "placement": "between_sections",
       "badge": "FEATURED PROGRAM",
@@ -66,7 +66,7 @@
       "subject": "Spoken English & Moral Values",
       "chapter": "Personality Development",
       "pages": 2,
-      "downloadUrl": "/assets/sample_notes.pdf",
+      "downloadUrl": "./assets/sample_notes.pdf",
       "isPremium": false,
       "fileType": "pdf",
       "dateAdded": "2026-09-20",
@@ -81,7 +81,7 @@
       "subject": "English Fluency",
       "chapter": "Daily Vocabulary",
       "pages": 2,
-      "downloadUrl": "/assets/sample_notes.pdf",
+      "downloadUrl": "./assets/sample_notes.pdf",
       "isPremium": false,
       "fileType": "pdf",
       "dateAdded": "2026-09-20",
@@ -173,7 +173,7 @@
       "id": "soc-wa",
       "platform": "whatsapp",
       "label": "WhatsApp Official Helpdesk",
-      "url": "https://wa.me/919876543210",
+      "url": "https://wa.me/919250703092",
       "isEnabled": true
     },
     {
@@ -315,21 +315,7 @@
     }
   ],
   "inquiries": [],
-  "teacherTasks": [
-    {
-      "id": "task-seed-1",
-      "title": "Complete Chapter 4 Quadratic Equations Doubt Session",
-      "description": "Conduct specialized doubt clinic for Class 10 Board aspirants and log student attendance.",
-      "assignedToStaffId": "staff-rajesh",
-      "assignedToStaffName": "Rajesh Verma",
-      "dueDate": "2026-10-05",
-      "priority": "High",
-      "status": "Pending",
-      "reportNote": "",
-      "submittedAt": "",
-      "createdAt": "2026-10-05T12:48:52.740Z"
-    }
-  ],
+  "teacherTasks": [],
   "gallery": [
     {
       "id": "gal-1789898602607",

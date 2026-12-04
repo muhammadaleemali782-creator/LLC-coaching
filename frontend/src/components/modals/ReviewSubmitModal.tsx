@@ -49,8 +49,7 @@ export const ReviewSubmitModal: React.FC<ReviewSubmitModalProps> = ({ isOpen, on
       setComment('');
     } catch (err: any) {
       setIsSubmitting(false);
-      showToast('Review submitted for moderation!', 'success');
-      onClose();
+      showToast(err?.message || 'Could not submit review right now. Please try again.', 'error');
     }
   };
 

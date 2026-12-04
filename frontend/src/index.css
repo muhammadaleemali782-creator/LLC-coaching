@@ -211,16 +211,16 @@ button {
   animation: shimmer 1.5s infinite;
 }
 
-/* Anti-Screenshot & Screen Capture Protection */
+/* Anti-Screenshot & Screen Capture Protection (with official Certificate/Receipt print support) */
 @media print {
-  body * {
+  body:not(.allow-official-print) * {
     visibility: hidden !important;
     display: none !important;
   }
-  body {
+  body:not(.allow-official-print) {
     background-color: #000000 !important;
   }
-  body::before {
+  body:not(.allow-official-print)::before {
     content: "🛡️ SCREENSHOT & PRINTING RESTRICTED BY L.C.C. SECURITY";
     visibility: visible !important;
     display: block !important;
@@ -234,6 +234,21 @@ button {
     text-align: center !important;
     background: #000000 !important;
     padding: 40px !important;
+  }
+  body.allow-official-print * {
+    visibility: hidden !important;
+  }
+  body.allow-official-print .print-allowed,
+  body.allow-official-print .print-allowed * {
+    visibility: visible !important;
+  }
+  body.allow-official-print .print-allowed {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    padding: 16px !important;
+    z-index: 99999 !important;
   }
 }
 

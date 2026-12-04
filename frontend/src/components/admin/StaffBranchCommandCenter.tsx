@@ -1346,7 +1346,7 @@ export const StaffBranchCommandCenter: React.FC = () => {
                   type="tel"
                   value={newTeacherPhone}
                   onChange={e => setNewTeacherPhone(e.target.value)}
-                  placeholder="e.g. +91 9876543210"
+                  placeholder="e.g. +91 9250703092"
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-primary-500"
                 />
               </div>

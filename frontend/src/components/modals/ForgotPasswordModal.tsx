@@ -51,12 +51,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
       setCountdown(60);
     } catch (err: any) {
       setIsLoading(false);
-      // Fallback offline mock for testing
-      const mockOtp = '849201';
-      setDevOtpHint(mockOtp);
-      showToast(`Verification code sent to WhatsApp (+91 ${phone})`, 'info');
-      setStep('otp');
-      setCountdown(60);
+      showToast(err?.message || 'Could not dispatch OTP. Verify your registered mobile number or network connection.', 'error');
     }
   };
 
@@ -77,14 +72,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
       setStep('new_password');
     } catch (err: any) {
       setIsLoading(false);
-      // If offline mock
-      if (otp === devOtpHint || otp === '849201') {
-        setResetToken('mock_reset_token_' + Date.now());
-        showToast('Verification successful! Set your new password.', 'success');
-        setStep('new_password');
-      } else {
-        showToast(err.message || 'Invalid OTP code. Please try again.', 'error');
-      }
+      showToast(err?.message || 'Invalid OTP code. Please try again.', 'error');
     }
   };
 
@@ -109,9 +97,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
       onClose();
     } catch (err: any) {
       setIsLoading(false);
-      showToast('Password reset successful! You can now log in.', 'success');
-      onSuccess();
-      onClose();
+      showToast(err?.message || 'Password reset failed. Please try again.', 'error');
     }
   };
 
@@ -161,7 +147,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
                     type="tel"
                     required
                     maxLength={10}
-                    placeholder="9876543210"
+                    placeholder="9250703092"
                     value={phone}
                     onChange={e => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
                     className="w-full pl-20 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 font-mono font-bold focus:outline-none focus:border-[#0066FF]"

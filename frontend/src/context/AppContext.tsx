@@ -37,6 +37,7 @@ import {
   INITIAL_MOCK_TESTS
 } from '../data/initialData';
 import { api } from '../api/client';
+import { resolveAssetUrl } from '../utils/imageCompressor';
 
 export type ActiveView = 
   | 'home'
@@ -277,7 +278,7 @@ const INITIAL_REVIEWS: Review[] = [
 const INITIAL_SOCIALS: SocialLink[] = [
   { id: 'soc-yt', platform: 'youtube', label: 'YouTube Channel', url: 'https://youtube.com/@lcc-coaching', isEnabled: true },
   { id: 'soc-ig', platform: 'instagram', label: 'Instagram Handle', url: 'https://instagram.com/lcc_coaching_official', isEnabled: true },
-  { id: 'soc-wa', platform: 'whatsapp', label: 'WhatsApp Official Helpdesk', url: 'https://wa.me/919876543210', isEnabled: true },
+  { id: 'soc-wa', platform: 'whatsapp', label: 'WhatsApp Official Helpdesk', url: 'https://wa.me/919250703092', isEnabled: true },
   { id: 'soc-fb', platform: 'facebook', label: 'Facebook Page', url: 'https://facebook.com/lcc.coaching', isEnabled: true }
 ];
 
@@ -290,7 +291,7 @@ const INITIAL_SETTINGS: WebsiteSettings = {
   ratingBadgeGrade: 'A++',
   ratingBadgeSub: 'TOP #1',
   directorName: 'Aman Singh Gautam',
-  directorPhotoUrl: '/assets/founder.png',
+  directorPhotoUrl: './assets/founder.png',
   logoUrl: './logo.jpg',
   contactPhone: '+91 9250703092',
   contactEmail: 'admissions@lcc.edu',
@@ -556,6 +557,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const syncBackend = async () => {
       try {
+        const hasAdminToken = Boolean(localStorage.getItem('lcc_admin_token'));
+        const hasStaffOrAdminAuth = Boolean(
+          hasAdminToken || (localStorage.getItem('lcc_staff_session') && localStorage.getItem('lcc_auth_token'))
+        );
+
         const [
           adsRes,
           pdfsRes,
@@ -583,9 +589,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           api.gallery.get(),
           api.instagram.get(),
           api.syllabus.get(),
-          api.inquiries.get(),
-          localStorage.getItem('lcc_admin_token') ? api.auth.getUsers() : Promise.resolve({ success: true, data: [] } as any),
-          api.payments.getTransactions()
+          hasStaffOrAdminAuth ? api.inquiries.get() : Promise.resolve({ success: true, data: [] } as any),
+          hasAdminToken ? api.auth.getUsers() : Promise.resolve({ success: true, data: [] } as any),
+          hasAdminToken ? api.payments.getTransactions() : Promise.resolve({ success: true, data: [] } as any)
         ]);
 
         if (txnsRes.status === 'fulfilled' && Array.isArray(txnsRes.value?.data)) {
@@ -639,18 +645,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             };
             const directorOverride = allOverrides['div#hero-leadership-box > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > img:nth-of-type(1)']?.value
               || allOverrides['section#about-section > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > img:nth-of-type(1)']?.value;
-            const resolvedDirectorPhoto = cloudSets.directorPhotoUrl || directorOverride || prev.directorPhotoUrl || '/assets/founder.png';
+            const resolvedDirectorPhoto = resolveAssetUrl(cloudSets.directorPhotoUrl || directorOverride || prev.directorPhotoUrl || './assets/founder.png');
 
             const resolvedDirectorName = (cloudSets.directorName && cloudSets.directorName !== 'Aman Arora')
               ? cloudSets.directorName
               : (prev.directorName && prev.directorName !== 'Aman Arora' ? prev.directorName : 'Aman Singh Gautam');
 
+            const resolvedLogo = resolveAssetUrl(cloudSets.logoUrl || prev.logoUrl || './logo.jpg');
+            const resolvedFavicon = resolveAssetUrl(cloudSets.faviconUrl || prev.faviconUrl || './logo.jpg');
+
             const merged: WebsiteSettings = {
               ...prev,
               ...cloudSets,
               directorPhotoUrl: resolvedDirectorPhoto,
-              logoUrl: (cloudSets.logoUrl && !cloudSets.logoUrl.startsWith('/')) ? cloudSets.logoUrl : (prev.logoUrl && !prev.logoUrl.startsWith('/') ? prev.logoUrl : './logo.jpg'),
-              heroPosterUrl: cloudSets.heroPosterUrl || prev.heroPosterUrl,
+              logoUrl: resolvedLogo,
+              faviconUrl: resolvedFavicon,
+              heroPosterUrl: resolveAssetUrl(cloudSets.heroPosterUrl || prev.heroPosterUrl),
               directorName: resolvedDirectorName,
               contactPhone: cloudSets.contactPhone || prev.contactPhone || '+91 9250703092',
               officeHours: cloudSets.officeHours || prev.officeHours || 'Monday to Saturday: 7:00 AM – 7:30 PM\nSunday: 9:00 AM – 1:00 PM (Mock Tests & Doubt Clinics)',
@@ -721,6 +731,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const refreshStaffData = async () => {
+    const hasStaffOrAdminAuth = Boolean(
+      localStorage.getItem('lcc_admin_token') ||
+      (localStorage.getItem('lcc_staff_session') && localStorage.getItem('lcc_auth_token'))
+    );
+    if (!hasStaffOrAdminAuth) return;
     try {
       const [listRes, attRes, admRes, statsRes, tasksRes, stAttRes] = await Promise.allSettled([
         api.staff.getAll(),
@@ -859,6 +874,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       navigateTo('student-portal');
       return true;
     } catch (err: any) {
+      if (err?.status) {
+        showToast(err.message || 'Invalid email or password.', 'error');
+        return false;
+      }
       const localMatch = students.find(s => s.email.toLowerCase() === cleanEmail);
       if (localMatch) {
         setCurrentStudent(localMatch);
@@ -884,7 +903,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           classEnrolled: isDemoStudent ? 'Class 10' : (pendingTxn?.courseName?.includes('11 & 12') ? 'Class 11 & 12' : 'Student'),
           enrolledCourses: isDemoStudent ? ['c-9-10', 'c-computer-diploma'] : approvedCourses,
           courseProgress: isDemoStudent ? { 'c-9-10': 65 } : {},
-          quizScores: isDemoStudent ? { 'test-1': 88 } : {},
+          quizScores: {},
           dateJoined: new Date().toISOString().split('T')[0],
           isActive: true
         };
@@ -1001,6 +1020,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('lcc_admin_authenticated', 'true');
       setIsAdminAuthenticated(true);
       refreshUsers();
+      refreshStaffData();
+      api.inquiries.get().then(r => { if (Array.isArray(r?.data)) { setInquiries(r.data); saveItem('lcc_inquiries', r.data); } }).catch(() => {});
+      api.payments.getTransactions().then(r => { if (Array.isArray(r?.data)) { setTransactions(r.data); saveItem('lcc_transactions', r.data); } }).catch(() => {});
       showToast(res.message || 'Admin authorization successful!', 'success');
       navigateTo('admin-panel');
       return true;
@@ -1054,7 +1076,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
     } catch (err: any) {
-      // Local fallback for created staff and pre-seeded demo accounts
+      if (err?.status) {
+        showToast(err.message || 'Invalid staff credentials.', 'error');
+        return false;
+      }
+      // Local fallback for created staff when offline
       const clean = email.trim().toLowerCase();
       const existingCreated = staffList.find(s => s.email.toLowerCase() === clean);
       if (existingCreated) {
@@ -1984,24 +2010,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateStudentProgress = (courseId: string, progress: number) => {
     if (!currentStudent) return;
-    setCurrentStudent(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        courseProgress: { ...prev.courseProgress, [courseId]: progress }
-      };
-    });
+    const nextProgress = { ...(currentStudent.courseProgress || {}), [courseId]: progress };
+    const updatedStudent = { ...currentStudent, courseProgress: nextProgress };
+    setCurrentStudent(updatedStudent);
+    localStorage.setItem('lcc_student_session', JSON.stringify(updatedStudent));
+    setStudents(prev => prev.map(s => (s.id === updatedStudent.id || s.email === updatedStudent.email) ? { ...s, courseProgress: nextProgress } : s));
+    if (localStorage.getItem('lcc_auth_token')) {
+      api.auth.updateProgress({ courseProgress: nextProgress }).catch(() => {});
+    }
   };
 
   const submitQuizScore = (testId: string, score: number) => {
     if (!currentStudent) return;
-    setCurrentStudent(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        quizScores: { ...prev.quizScores, [testId]: score }
-      };
-    });
+    const nextScores = { ...(currentStudent.quizScores || {}), [testId]: score };
+    const updatedStudent = { ...currentStudent, quizScores: nextScores };
+    setCurrentStudent(updatedStudent);
+    localStorage.setItem('lcc_student_session', JSON.stringify(updatedStudent));
+    setStudents(prev => prev.map(s => (s.id === updatedStudent.id || s.email === updatedStudent.email) ? { ...s, quizScores: nextScores } : s));
+    if (localStorage.getItem('lcc_auth_token')) {
+      api.auth.updateProgress({ quizScores: nextScores }).catch(() => {});
+    }
     showToast(`Quiz completed! You scored ${score}%`, 'success');
   };
 

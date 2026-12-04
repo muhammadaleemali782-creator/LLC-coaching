@@ -38,7 +38,9 @@ export const VideoPlayerModal: React.FC = () => {
     ? `https://www.youtube.com/watch?v=${cleanVideoId}`
     : rawUrl;
 
-  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://lcc-coaching-center.vercel.app';
+  const originUrl = (typeof window !== 'undefined' && window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file'))
+    ? window.location.origin
+    : 'https://lccedu.vercel.app';
   let playerIframeSrc = `https://www.youtube-nocookie.com/embed/${cleanVideoId}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(originUrl)}`;
   if (platform === 'instagram') {
     const cleanUrl = rawUrl.split('?')[0].replace(/\/+$/, '');

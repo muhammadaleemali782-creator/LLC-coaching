@@ -1,5 +1,6 @@
 import express from 'express';
 import { getDB, saveDB, InstagramModel } from '../config/db.js';
+import { requireAdmin } from '../middleware/authMiddleware.js';
 import mongoose from 'mongoose';
 
 const router = express.Router();
@@ -17,7 +18,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   try {
     const post = {
       id: req.body.id || `ig-${Date.now()}`,
@@ -45,7 +46,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     if (mongoose.connection.readyState === 1) {
@@ -65,7 +66,7 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     if (mongoose.connection.readyState === 1) {

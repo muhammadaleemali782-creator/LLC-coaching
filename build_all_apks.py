@@ -309,9 +309,20 @@ public class MainActivity extends Activity {{
                     if (!request.isForMainFrame() || url.contains("/embed/") || url.contains("youtube-nocookie.com/embed")) {{
                         return false;
                     }}
+                    if (url.startsWith("tel:") || url.startsWith("mailto:") || url.startsWith("upi:") ||
+                        url.startsWith("tez:") || url.startsWith("phonepe:") || url.startsWith("paytmmp:") ||
+                        url.startsWith("whatsapp:") || url.startsWith("intent:")) {{
+                        try {{
+                            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                            startActivity(intent);
+                            return true;
+                        }} catch (Exception e) {{
+                            return true;
+                        }}
+                    }}
                     if (url.startsWith("http://") || url.startsWith("https://")) {{
-                        if (url.contains("whatsapp.com") || url.contains("wa.me") || 
-                            url.contains("youtube.com/watch") || url.contains("youtu.be/") || 
+                        if (url.contains("whatsapp.com") || url.contains("wa.me") ||
+                            url.contains("youtube.com/watch") || url.contains("youtu.be/") ||
                             url.contains("instagram.com") || url.contains("t.me")) {{
                             try {{
                                 Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));

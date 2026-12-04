@@ -63,7 +63,7 @@ export const createPDF = async (req, res) => {
     subject: subject.trim(),
     chapter: chapter ? chapter.trim() : 'General',
     pages: Number(pages) || 10,
-    downloadUrl: downloadUrl || '/assets/sample_notes.pdf',
+    downloadUrl: downloadUrl || './assets/sample_notes.pdf',
     isPremium: Boolean(isPremium),
     fileType: 'pdf',
     dateAdded: new Date().toISOString().split('T')[0],

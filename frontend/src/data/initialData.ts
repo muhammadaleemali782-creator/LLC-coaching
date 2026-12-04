@@ -127,7 +127,7 @@ export const INITIAL_STUDY_MATERIALS: StudyMaterial[] = [
     subject: 'Spoken English & Moral Values',
     chapter: 'Personality Development',
     pages: 2,
-    downloadUrl: '/assets/sample_notes.pdf',
+    downloadUrl: './assets/sample_notes.pdf',
     isPremium: false,
     fileType: 'pdf',
     dateAdded: '2026-09-20',
@@ -142,7 +142,7 @@ export const INITIAL_STUDY_MATERIALS: StudyMaterial[] = [
     subject: 'English Fluency',
     chapter: 'Daily Vocabulary',
     pages: 2,
-    downloadUrl: '/assets/sample_notes.pdf',
+    downloadUrl: './assets/sample_notes.pdf',
     isPremium: false,
     fileType: 'pdf',
     dateAdded: '2026-09-20',
@@ -462,12 +462,19 @@ export const INITIAL_MOCK_TESTS: MockTest[] = [
         options: ['Cytoplasm', 'Mitochondria', 'Chloroplast', 'Nucleus'],
         correctOption: 1,
         explanation: 'Aerobic respiration and Krebs cycle take place inside the mitochondria to yield ATP energy.'
+      },
+      {
+        id: 5,
+        question: 'What is the SI unit of electrical resistance?',
+        options: ['Volt', 'Ampere', 'Ohm', 'Watt'],
+        correctOption: 2,
+        explanation: 'By Ohm\'s Law (R = V/I), electrical resistance is measured in Ohms (Ω).'
       }
     ]
   },
   {
     id: 'test-comp-1',
-    title: 'Computer Awareness & MS Excel Fundamentals Test',
+    title: 'Computer Awareness, MS Excel & Tally Fundamentals Test',
     targetClass: 'Computer',
     subject: 'Computer Science',
     durationMinutes: 10,
@@ -494,6 +501,132 @@ export const INITIAL_MOCK_TESTS: MockTest[] = [
         options: ['F4 (Contra)', 'F5 (Payment)', 'F6 (Receipt)', 'F7 (Journal)'],
         correctOption: 1,
         explanation: 'F5 is the standard shortcut key for Payment vouchers in Tally.'
+      },
+      {
+        id: 4,
+        question: 'In MS Word, which shortcut key aligns the selected paragraph to the Center?',
+        options: ['Ctrl + C', 'Ctrl + E', 'Ctrl + M', 'Ctrl + J'],
+        correctOption: 1,
+        explanation: 'Ctrl + E toggles center alignment; Ctrl + J justifies text.'
+      },
+      {
+        id: 5,
+        question: 'In MS Excel, every formula must begin with which symbol?',
+        options: ['#', '@', '=', '$'],
+        correctOption: 2,
+        explanation: 'An equals sign (=) tells Excel that the following characters form a formula or function.'
+      }
+    ]
+  },
+  {
+    id: 'test-10-math',
+    title: 'Class 10 Mathematics: Quadratic Equations & Trigonometry Mock Test',
+    targetClass: 'Class 10',
+    subject: 'Mathematics',
+    durationMinutes: 15,
+    totalMarks: 20,
+    passingMarks: 12,
+    questions: [
+      {
+        id: 1,
+        question: 'If the discriminant D = b² - 4ac of a quadratic equation is equal to 0, then its roots are:',
+        options: ['Imaginary & unequal', 'Real & distinct', 'Real & equal', 'Irrational'],
+        correctOption: 2,
+        explanation: 'When D = 0, both roots equal -b/(2a), hence real and equal.'
+      },
+      {
+        id: 2,
+        question: 'What is the value of sin²30° + cos²30°?',
+        options: ['0', '1/2', '1', '√3/2'],
+        correctOption: 2,
+        explanation: 'By fundamental trigonometric identity, sin²θ + cos²θ = 1 for all θ.'
+      },
+      {
+        id: 3,
+        question: 'What is the HCF of 26 and 91?',
+        options: ['7', '13', '26', '182'],
+        correctOption: 1,
+        explanation: '26 = 2 × 13 and 91 = 7 × 13, so the Highest Common Factor is 13.'
+      },
+      {
+        id: 4,
+        question: 'What is the distance between points (0, 0) and (3, 4)?',
+        options: ['5 units', '7 units', '12 units', '25 units'],
+        correctOption: 0,
+        explanation: 'By distance formula, √(3² + 4²) = √(9 + 16) = √25 = 5 units.'
+      },
+      {
+        id: 5,
+        question: 'If P(E) = 0.05, what is the probability of "not E"?',
+        options: ['0.05', '0.50', '0.95', '1.05'],
+        correctOption: 2,
+        explanation: 'P(not E) = 1 - P(E) = 1 - 0.05 = 0.95.'
+      }
+    ]
+  },
+  {
+    id: 'test-spoken-1',
+    title: 'Spoken English, Grammar & Fluency Evaluation Test',
+    targetClass: 'Spoken English',
+    subject: 'English Fluency',
+    durationMinutes: 10,
+    totalMarks: 20,
+    passingMarks: 12,
+    questions: [
+      {
+        id: 1,
+        question: 'Choose the grammatically correct sentence:',
+        options: [
+          'She do not know the answer.',
+          'She does not knows the answer.',
+          'She does not know the answer.',
+          'She did not knew the answer.'
+        ],
+        correctOption: 2,
+        explanation: 'Singular third-person takes "does not" followed by the base verb "know".'
+      },
+      {
+        id: 2,
+        question: 'Select the correct meaning of the word "Resilience":',
+        options: [
+          'Giving up quickly',
+          'Ability to recover quickly from difficulties',
+          'Speaking very loudly',
+          'Avoiding responsibilities'
+        ],
+        correctOption: 1,
+        explanation: 'Resilience means bouncing back strongly after setbacks.'
+      },
+      {
+        id: 3,
+        question: 'Fill in the blank: "I look forward ___ meeting Director Sir tomorrow."',
+        options: ['for', 'to', 'at', 'with'],
+        correctOption: 1,
+        explanation: 'The phrasal verb "look forward to" always takes "to" (followed by noun/gerund).'
+      },
+      {
+        id: 4,
+        question: 'Which sentence is in the Present Perfect tense?',
+        options: [
+          'I am reading the notes.',
+          'I read the notes yesterday.',
+          'I have completed my homework.',
+          'I will complete my homework.'
+        ],
+        correctOption: 2,
+        explanation: '"have + past participle (completed)" forms the Present Perfect tense.'
+      },
+      {
+        id: 5,
+        question: 'Which is the most polite formal greeting during a morning interview?',
+        options: [
+          'Hey, what\'s up?',
+          'Good morning, Ma\'am/Sir. Pleased to meet you.',
+          'Yo, I am here.',
+          'Tell me the questions.'
+        ],
+        correctOption: 1,
+        explanation: 'Formal interviews and presentations begin with "Good morning..." and courteous phrasing.'
       }
     ]
   }
