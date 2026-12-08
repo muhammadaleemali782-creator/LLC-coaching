@@ -93,8 +93,8 @@ def build_app(app_cfg):
         f.write(f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="{pkg}"
-    android:versionCode="6"
-    android:versionName="2.3.0">
+    android:versionCode="7"
+    android:versionName="2.4.0">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -102,6 +102,7 @@ def build_app(app_cfg):
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
 
     <supports-screens
         android:smallScreens="true"
@@ -158,6 +159,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -178,9 +180,26 @@ public class MainActivity extends Activity {{
     private WebView webView;
     private ProgressBar progressBar;
     private LinearLayout errorLayout;
+    private Object screenCaptureCallback;
     private boolean loadedOfflineFallback = false;
     private static final String LIVE_APP_URL = "{app_url}";
     private static final String OFFLINE_FALLBACK_URL = "{remote_fallback}";
+
+    private final class SecurityBridge {{
+        @JavascriptInterface
+        public void setScreenshotProtection(final boolean enabled) {{
+            runOnUiThread(new Runnable() {{
+                @Override
+                public void run() {{
+                    if (enabled && !"admin".equals("{app_id}")) {{
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    }} else {{
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    }}
+                }}
+            }});
+        }}
+    }}
 
     private boolean isNetworkAvailable() {{
         try {{
@@ -212,6 +231,9 @@ public class MainActivity extends Activity {{
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
         );
+        if (!"admin".equals("{app_id}")) {{
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }}
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {{
             getWindow().setStatusBarColor(Color.parseColor("{status_color}"));
@@ -260,6 +282,7 @@ public class MainActivity extends Activity {{
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setRenderPriority(WebSettings.RenderPriority.HIGH);
         s.setUserAgentString(s.getUserAgentString() + " LCCNativeApp/{app_id}");
+        webView.addJavascriptInterface(new SecurityBridge(), "AndroidSecurityBridge");
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {{
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
@@ -435,6 +458,43 @@ public class MainActivity extends Activity {{
         }} else {{
             super.onBackPressed();
         }}
+    }}
+
+    @Override
+    protected void onStart() {{
+        super.onStart();
+        if (Build.VERSION.SDK_INT >= 34 && !"admin".equals("{app_id}")) {{
+            try {{
+                if (screenCaptureCallback == null) {{
+                    screenCaptureCallback = new Activity.ScreenCaptureCallback() {{
+                        @Override
+                        public void onScreenCaptured() {{
+                            if (webView != null) {{
+                                webView.post(new Runnable() {{
+                                    @Override
+                                    public void run() {{
+                                        if (webView != null) {{
+                                            webView.evaluateJavascript("window.dispatchEvent(new Event('lcc-screenshot-attempt'))", null);
+                                        }}
+                                    }}
+                                }});
+                            }}
+                        }}
+                    }};
+                }}
+                registerScreenCaptureCallback(getMainExecutor(), (Activity.ScreenCaptureCallback) screenCaptureCallback);
+            }} catch (Throwable ignored) {{}}
+        }}
+    }}
+
+    @Override
+    protected void onStop() {{
+        if (Build.VERSION.SDK_INT >= 34 && screenCaptureCallback != null) {{
+            try {{
+                unregisterScreenCaptureCallback((Activity.ScreenCaptureCallback) screenCaptureCallback);
+            }} catch (Throwable ignored) {{}}
+        }}
+        super.onStop();
     }}
 
     @Override

@@ -35,7 +35,7 @@ export const WebsiteSettings: React.FC = () => {
     defaultPlaylistRedirectUrl: websiteSettings.defaultPlaylistRedirectUrl || '',
     heroPosterUrl: websiteSettings.heroPosterUrl || '',
     directorPhotoUrl: websiteSettings.directorPhotoUrl || './assets/founder.png',
-    enableScreenshotProtection: !!websiteSettings.enableScreenshotProtection
+    enableScreenshotProtection: websiteSettings.enableScreenshotProtection !== false
   });
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export const WebsiteSettings: React.FC = () => {
       defaultPlaylistRedirectUrl: websiteSettings.defaultPlaylistRedirectUrl || '',
       heroPosterUrl: websiteSettings.heroPosterUrl || '',
       directorPhotoUrl: websiteSettings.directorPhotoUrl || './assets/founder.png',
-      enableScreenshotProtection: !!websiteSettings.enableScreenshotProtection
+      enableScreenshotProtection: websiteSettings.enableScreenshotProtection !== false
     });
   }, [websiteSettings]);
 
@@ -549,9 +549,10 @@ export const WebsiteSettings: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 const newVal = !form.enableScreenshotProtection;
                 setForm(prev => ({ ...prev, enableScreenshotProtection: newVal }));
+                await updateWebsiteSettings({ enableScreenshotProtection: newVal });
               }}
               className={`px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg ${
                 form.enableScreenshotProtection

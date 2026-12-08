@@ -326,7 +326,7 @@ const INITIAL_SETTINGS: WebsiteSettings = {
   razorpayKeyId: 'rzp_test_lcc_coaching',
   visualOverrides: {},
   sectionOrder: [],
-  enableScreenshotProtection: false
+  enableScreenshotProtection: true
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

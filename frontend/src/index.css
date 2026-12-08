@@ -258,6 +258,15 @@ button {
   -ms-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+@media screen {
+  body.lcc-capture-protected img,
+  body.lcc-capture-protected video {
+    -webkit-touch-callout: none !important;
+    -webkit-user-drag: none !important;
+  }
 }
 
 .visual-override-skeleton {

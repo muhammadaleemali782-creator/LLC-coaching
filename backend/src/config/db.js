@@ -200,7 +200,8 @@ const SettingSchema = new mongoose.Schema({
   visualOverrides: { type: mongoose.Schema.Types.Mixed, default: {} },
   sectionOrder: { type: [String], default: [] },
   heroColumnsOrder: { type: [String], default: [] },
-  headerOrder: { type: [String], default: [] }
+  headerOrder: { type: [String], default: [] },
+  enableScreenshotProtection: { type: Boolean, default: true }
 }, { strict: false });
 
 const InquirySchema = new mongoose.Schema({
