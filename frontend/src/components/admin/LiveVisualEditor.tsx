@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Edit3,
@@ -9,18 +9,17 @@ import {
   MoveUp,
   MoveDown,
   Layers,
-  Sparkles,
   X,
-  History,
-  AlertCircle,
   Eye,
-  Settings,
   Image as ImageIcon,
   Type,
   Palette,
   Upload,
   Link2,
-  Loader2
+  Loader2,
+  RotateCcw,
+  ArrowUp,
+  Trash2
 } from 'lucide-react';
 
 import { VisualOverrideItem } from '../../types';
@@ -61,7 +60,7 @@ export const SECTION_LABELS: Record<string, string> = {
   'study-material': 'Study Vault & PDFs',
   syllabus: 'Syllabus Tracker',
   videos: 'YouTube Lectures',
-  reviews: 'Student Reviews & Testimonials',
+  reviews: 'Student Comments & Testimonials',
   instagram: 'Instagram Reels & Posts',
   gallery: 'Campus Life & Lab Gallery',
   app_download: 'Mobile App Download Banner',
@@ -107,17 +106,22 @@ export const rgbToHex = (rgb: string): string => {
   return `#${r}${g}${b}`;
 };
 
+export const getOwnBgColor = (el: HTMLElement): string => {
+  const comp = window.getComputedStyle(el);
+  if (!comp.backgroundColor || comp.backgroundColor === 'transparent' || comp.backgroundColor === 'rgba(0, 0, 0, 0)') {
+    return '';
+  }
+  return rgbToHex(comp.backgroundColor);
+};
+
 export const getEffectiveBgColor = (el: HTMLElement): string => {
   let curr: HTMLElement | null = el;
   while (curr && curr !== document.body && curr !== document.documentElement) {
-    const comp = window.getComputedStyle(curr);
-    const hex = rgbToHex(comp.backgroundColor);
-    if (hex && comp.backgroundColor !== 'transparent' && comp.backgroundColor !== 'rgba(0, 0, 0, 0)') {
-      return hex;
-    }
+    const hex = getOwnBgColor(curr);
+    if (hex) return hex;
     curr = curr.parentElement;
   }
-  return '#0B3B95';
+  return '#ffffff';
 };
 
 export const getEffectiveTextColor = (el: HTMLElement): string => {
@@ -130,13 +134,59 @@ export const getEffectiveTextColor = (el: HTMLElement): string => {
     }
     curr = curr.parentElement;
   }
-  return '#ffffff';
+  return '#0f172a';
+};
+
+// Finds the cleanest editable text leaf inside a component (preserves SVG icons in buttons/badges)
+const findEditableTextLeaf = (el: HTMLElement): HTMLElement | null => {
+  const textLen = (node: HTMLElement) => (node.innerText || '').trim().length;
+  if (el.children.length === 0 && textLen(el) > 0 && textLen(el) < 600) {
+    return el;
+  }
+  // Check single non-SVG leaf element or first leaf span/text tag inside buttons/headings
+  const candidates = Array.from(el.querySelectorAll('span, strong, b, small, h1, h2, h3, h4, h5, h6, p'))
+    .filter((child): child is HTMLElement => {
+      const h = child as HTMLElement;
+      return h.children.length === 0 && textLen(h) > 0 && textLen(h) < 500;
+    });
+  if (candidates.length === 1) return candidates[0];
+  // Check direct text node inside element containing an SVG icon
+  const hasOnlyTextAndIcons = Array.from(el.children).every(c => c.tagName.toLowerCase() === 'svg');
+  if (hasOnlyTextAndIcons && textLen(el) > 0) return el;
+  return null;
+};
+
+const readTextLeaf = (el: HTMLElement): string => {
+  const textNodes = Array.from(el.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
+  if (el.children.length > 0 && textNodes.length > 0) {
+    return textNodes.map(n => n.textContent || '').join(' ').trim() || el.innerText.trim();
+  }
+  return el.innerText?.trim() || '';
+};
+
+const writeTextLeaf = (el: HTMLElement, nextText: string) => {
+  if (el.children.length === 0) {
+    if (el.innerText !== nextText) el.innerText = nextText;
+    return;
+  }
+  // Preserve SVG icons / child badges by replacing direct text node
+  const textNode = Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim().length > 0);
+  if (textNode) {
+    if (textNode.textContent !== nextText) textNode.textContent = nextText;
+  } else {
+    const leaf = findEditableTextLeaf(el);
+    if (leaf && leaf !== el && leaf.innerText !== nextText) {
+      leaf.innerText = nextText;
+    }
+  }
 };
 
 export const getElementFriendlyInfo = (el: HTMLElement): { name: string; subtitle: string; targetEl: HTMLElement } => {
-  // 1. If clicked directly on an Image or has img inside/closest
-  if (el.tagName === 'IMG') {
-    const img = el as HTMLImageElement;
+  // Normalize SVG icon clicks up to enclosing button/link/container
+  const baseEl: HTMLElement = (el.closest('svg') ? (el.closest('button, a, div, span, li') as HTMLElement || el) : el);
+
+  if (baseEl.tagName === 'IMG') {
+    const img = baseEl as HTMLImageElement;
     return {
       name: 'Photo / Image',
       subtitle: img.alt || 'Website Graphic / Photo',
@@ -144,116 +194,65 @@ export const getElementFriendlyInfo = (el: HTMLElement): { name: string; subtitl
     };
   }
 
-  // 2. If clicked a specific button or link
-  if (el.tagName === 'BUTTON' || el.closest('button')) {
-    const btn = (el.tagName === 'BUTTON' ? el : el.closest('button')) as HTMLElement;
+  // Exact text elements (even inside buttons, headers, cards, links) stay individually editable
+  if (['H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(baseEl.tagName)) {
+    return {
+      name: `${baseEl.tagName} Heading`,
+      subtitle: baseEl.innerText.trim().slice(0, 42) || 'Heading',
+      targetEl: baseEl
+    };
+  }
+
+  if (['P', 'SPAN', 'LABEL', 'STRONG', 'SMALL', 'B', 'LI', 'TD', 'TH'].includes(baseEl.tagName) && baseEl.children.length === 0) {
+    return {
+      name: baseEl.closest('button') ? 'Button Label' : baseEl.closest('a') ? 'Link Text' : 'Text / Badge',
+      subtitle: baseEl.innerText.trim().slice(0, 42) || 'Text Content',
+      targetEl: baseEl
+    };
+  }
+
+  if (baseEl.tagName === 'BUTTON' || baseEl.closest('button')) {
+    const btn = (baseEl.tagName === 'BUTTON' ? baseEl : baseEl.closest('button')) as HTMLElement;
     const txt = btn.innerText.trim();
     return {
-      name: txt ? `Button: "${txt.slice(0, 25)}"` : 'Action Button',
-      subtitle: btn.id ? `#${btn.id}` : 'Clickable Button',
+      name: txt ? `Button: "${txt.slice(0, 26)}"` : 'Action Button',
+      subtitle: btn.id ? `#${btn.id}` : 'Interactive Button',
       targetEl: btn
     };
   }
 
-  if (el.tagName === 'A' || el.closest('a')) {
-    const a = (el.tagName === 'A' ? el : el.closest('a')) as HTMLElement;
+  if (baseEl.tagName === 'A' || baseEl.closest('a')) {
+    const a = (baseEl.tagName === 'A' ? baseEl : baseEl.closest('a')) as HTMLElement;
     const txt = a.innerText.trim();
     return {
-      name: txt ? `Link: "${txt.slice(0, 25)}"` : 'Navigation Link',
+      name: txt ? `Link: "${txt.slice(0, 26)}"` : 'Navigation Link',
       subtitle: a.getAttribute('href') || 'Hyperlink',
       targetEl: a
     };
   }
 
-  // 2. Header Bars & Strips
-  const navHeader = el.closest('#header-main-navbar') as HTMLElement;
-  if (navHeader) {
-    return {
-      name: 'Campus Portal Navbar (Blue Strip)',
-      subtitle: 'Main Navigation Bar & Menu Links',
-      targetEl: navHeader
-    };
+  // Known named containers when the container background itself is clicked
+  const knownContainers: Array<[string, string, string]> = [
+    ['#header-main-navbar', 'Campus Portal Navbar', 'Navigation Strip'],
+    ['#header-top-bar', 'Top Helpline Strip', 'Batch Announcement Bar'],
+    ['#header-brand-banner', 'Brand Header Banner', 'Logo & Title Area'],
+    ['#header-notice-ticker', 'Live Notice Ticker', 'Breaking Alerts Bar'],
+    ['#hero-quick-links-box', 'Quick Links Box', 'Hero Navigation Card'],
+    ['#hero-leadership-box', 'Leadership Spotlight Card', 'Director Showcase Box'],
+    ['#hero-slider-box', 'Main Photo Slider', 'Hero Slider Box']
+  ];
+  for (const [idSel, title, sub] of knownContainers) {
+    const match = baseEl.closest(idSel) as HTMLElement | null;
+    if (match && match === baseEl) {
+      return { name: title, subtitle: sub, targetEl: match };
+    }
   }
 
-  const topBar = el.closest('#header-top-bar') as HTMLElement;
-  if (topBar) {
-    return {
-      name: 'Top Announcement & Helpline Bar',
-      subtitle: 'Batch 2026-27 Strip',
-      targetEl: topBar
-    };
-  }
-
-  const brandBanner = el.closest('#header-brand-banner') as HTMLElement;
-  if (brandBanner) {
-    return {
-      name: 'Institutional Bilingual Brand Header',
-      subtitle: 'L.C.C. Logo & Varanasi Title Banner',
-      targetEl: brandBanner
-    };
-  }
-
-  const noticeTicker = el.closest('#header-notice-ticker') as HTMLElement;
-  if (noticeTicker) {
-    return {
-      name: 'Live Alert Marquee Notice Bar',
-      subtitle: 'Scrolling Breaking News Strip',
-      targetEl: noticeTicker
-    };
-  }
-
-  // 3. Hero Cards & Spotlight
-  const quickLinks = el.closest('#hero-quick-links-box') as HTMLElement;
-  if (quickLinks && (el === quickLinks || el.closest('#hero-quick-links-header') || el.classList.contains('bg-white'))) {
-    return {
-      name: 'Quick Links Portal Card',
-      subtitle: 'Admission, Batches & Notes Links Box',
-      targetEl: quickLinks
-    };
-  }
-
-  const leadership = el.closest('#hero-leadership-box') as HTMLElement;
-  if (leadership && (el === leadership || el.closest('#hero-leadership-header') || el.classList.contains('bg-white'))) {
-    return {
-      name: 'Director & Leadership Spotlight Card',
-      subtitle: 'Director Showcase Card',
-      targetEl: leadership
-    };
-  }
-
-  const slider = el.closest('#hero-slider-box') as HTMLElement;
-  if (slider && el === slider) {
-    return {
-      name: 'Main Photo Slider Showcase',
-      subtitle: 'Hero Center Photo Slider Box',
-      targetEl: slider
-    };
-  }
-
-
-  // 5. Headings
-  if (['H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(el.tagName)) {
-    return {
-      name: `${el.tagName} Heading`,
-      subtitle: el.innerText.trim().slice(0, 40) || 'Section Heading',
-      targetEl: el
-    };
-  }
-
-  // 6. Text Elements
-  if (['P', 'SPAN', 'LI', 'LABEL'].includes(el.tagName)) {
-    return {
-      name: 'Text Content',
-      subtitle: el.innerText.trim().slice(0, 40) || 'Typography Element',
-      targetEl: el
-    };
-  }
-
-  // 7. General Container
+  const section = baseEl.closest('section');
   return {
-    name: el.id ? `#${el.id}` : `${el.tagName.toUpperCase()} Container Box`,
-    subtitle: el.innerText.trim().slice(0, 35) || 'Layout Box',
-    targetEl: el
+    name: baseEl.id ? `#${baseEl.id}` : `${baseEl.tagName.toUpperCase()} Component Box`,
+    subtitle: (section?.id ? `${section.id} • ` : '') + (baseEl.innerText.trim().slice(0, 32) || 'Container / Card'),
+    targetEl: baseEl
   };
 };
 
@@ -282,8 +281,21 @@ export const getDomPath = (el: HTMLElement): string => {
   return path.join(' > ');
 };
 
-export const applyVisualOverrides = (overrides?: Record<string, VisualOverrideItem | any>) => {
+const clearElementInlineOverrides = (el: HTMLElement) => {
+  el.style.removeProperty('background-color');
+  el.style.removeProperty('background-image');
+  el.style.removeProperty('background-size');
+  el.style.removeProperty('background-position');
+  el.style.removeProperty('color');
+  el.classList.remove('visual-override-skeleton', 'visual-override-ready');
+};
+
+export const applyVisualOverrides = (
+  overrides?: Record<string, VisualOverrideItem | any>,
+  options?: { hydrating?: boolean }
+) => {
   if (!overrides || typeof overrides !== 'object') return;
+  const hydrating = Boolean(options?.hydrating);
 
   Object.values(overrides).forEach((item: any) => {
     if (!item) return;
@@ -295,7 +307,6 @@ export const applyVisualOverrides = (overrides?: Record<string, VisualOverrideIt
       } catch (e) {}
     }
 
-    // Fallback: match by originalValue if selector did not match
     if (!targetEl && item.originalValue) {
       if (item.type === 'image') {
         const imgs = document.querySelectorAll('img');
@@ -317,35 +328,49 @@ export const applyVisualOverrides = (overrides?: Record<string, VisualOverrideIt
       }
     }
 
-    if (targetEl) {
-      if (item.type === 'image' && item.value) {
-        const img = targetEl as HTMLImageElement;
-        if (img.src !== item.value) {
-          img.src = item.value;
-        }
-      } else if (item.value && targetEl.children.length === 0) {
-        if (targetEl.innerText !== item.value) {
-          targetEl.innerText = item.value;
-        }
-      }
+    if (!targetEl) return;
 
-      if (item.backgroundColor && targetEl.style.backgroundColor !== item.backgroundColor) {
+    if (hydrating) {
+      targetEl.classList.add('visual-override-skeleton');
+      targetEl.classList.remove('visual-override-ready');
+    } else if (targetEl.classList.contains('visual-override-skeleton')) {
+      targetEl.classList.remove('visual-override-skeleton');
+      targetEl.classList.add('visual-override-ready');
+    }
+
+    if (item.type === 'image' && item.value) {
+      const img = targetEl as HTMLImageElement;
+      if (img.src !== item.value) img.src = item.value;
+    } else if (item.value) {
+      writeTextLeaf(targetEl, item.value);
+    }
+
+    // Handle both new separate backgroundImage and legacy `url(...)` mistakenly saved in backgroundColor
+    const bgImgVal = item.backgroundImage || (typeof item.backgroundColor === 'string' && item.backgroundColor.startsWith('url(') ? item.backgroundColor : '');
+    if (bgImgVal) {
+      const formatted = bgImgVal.startsWith('url(') ? bgImgVal : `url(${bgImgVal})`;
+      if (targetEl.style.backgroundImage !== formatted) {
+        targetEl.style.backgroundImage = formatted;
+        targetEl.style.backgroundSize = 'cover';
+        targetEl.style.backgroundPosition = 'center';
+      }
+    } else if (item.backgroundColor && !String(item.backgroundColor).startsWith('url(')) {
+      if (targetEl.style.backgroundColor !== item.backgroundColor) {
         targetEl.style.backgroundColor = item.backgroundColor;
       }
-      if (item.textColor && targetEl.style.color !== item.textColor) {
-        targetEl.style.color = item.textColor;
-      }
+    }
 
-      if (item.linkUrl !== undefined) {
-        const linkEl = targetEl.tagName === 'A' ? (targetEl as HTMLAnchorElement) : (targetEl.closest('a') as HTMLAnchorElement | null);
-        if (linkEl) {
-          if (linkEl.getAttribute('href') !== item.linkUrl) {
-            linkEl.setAttribute('href', item.linkUrl);
-            if (item.linkUrl.startsWith('http')) {
-              linkEl.setAttribute('target', '_blank');
-              linkEl.setAttribute('rel', 'noopener noreferrer');
-            }
-          }
+    if (item.textColor && targetEl.style.color !== item.textColor) {
+      targetEl.style.color = item.textColor;
+    }
+
+    if (item.linkUrl) {
+      const linkEl = targetEl.tagName === 'A' ? (targetEl as HTMLAnchorElement) : (targetEl.closest('a') as HTMLAnchorElement | null);
+      if (linkEl && linkEl.getAttribute('href') !== item.linkUrl) {
+        linkEl.setAttribute('href', item.linkUrl);
+        if (item.linkUrl.startsWith('http')) {
+          linkEl.setAttribute('target', '_blank');
+          linkEl.setAttribute('rel', 'noopener noreferrer');
         }
       }
     }
@@ -359,245 +384,278 @@ interface HistorySnapshot {
   actionDescription: string;
 }
 
+interface ClickedTargetState {
+  type: 'text' | 'image' | 'element';
+  friendlyName: string;
+  friendlySubtitle: string;
+  originalValue: string;
+  newValue: string;
+  originalBgColor: string;
+  newBgColor: string;
+  bgColorChanged: boolean;
+  originalBgImage: string;
+  newBgImage: string;
+  originalTextColor: string;
+  newTextColor: string;
+  textColorChanged: boolean;
+  originalLink: string;
+  newLink: string;
+  elementRef: HTMLElement | null;
+  textLeafRef: HTMLElement | null;
+  tagName: string;
+}
+
 export const LiveVisualEditor: React.FC = () => {
   const {
     isAdminAuthenticated,
     websiteSettings,
     updateWebsiteSettings,
     courses,
-    updateCourse,
     showToast
   } = useApp();
 
   const [isEditorActive, setIsEditorActive] = useState<boolean>(false);
+  const [hoveredLabel, setHoveredLabel] = useState<string>('');
   const [isReorderModalOpen, setIsReorderModalOpen] = useState<boolean>(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [clickedTarget, setClickedTarget] = useState<ClickedTargetState | null>(null);
 
-  // Point & Click Target State
-  const [clickedTarget, setClickedTarget] = useState<{
-    type: 'text' | 'image' | 'element';
-    friendlyName: string;
-    friendlySubtitle: string;
-    originalValue: string;
-    newValue: string;
-    originalBgColor: string;
-    newBgColor: string;
-    originalTextColor: string;
-    newTextColor: string;
-    originalLink?: string;
-    newLink?: string;
-    elementRef: HTMLElement | null;
-    tagName: string;
-  } | null>(null);
-
-  // Time-Machine Undo/Redo State Stack
   const [historyStack, setHistoryStack] = useState<HistorySnapshot[]>([]);
   const [historyPointer, setHistoryPointer] = useState<number>(-1);
+  const [reorderTab, setReorderTab] = useState<'header' | 'hero' | 'sections' | 'overrides'>('header');
 
-  // Reshuffle / Reorder Tab: 'header' | 'hero' | 'sections'
-  const [reorderTab, setReorderTab] = useState<'header' | 'hero' | 'sections'>('header');
-
-  // Header Ordering State
-  const [headerOrder, setHeaderOrder] = useState<string[]>(() => {
-    if (websiteSettings.headerOrder && websiteSettings.headerOrder.length > 0) {
-      return websiteSettings.headerOrder;
-    }
-    return DEFAULT_HEADER_ORDER;
-  });
-
-  // Hero Columns Ordering State
-  const [heroColumnsOrder, setHeroColumnsOrder] = useState<string[]>(() => {
-    if (websiteSettings.heroColumnsOrder && websiteSettings.heroColumnsOrder.length > 0) {
-      return websiteSettings.heroColumnsOrder;
-    }
-    return DEFAULT_HERO_COLUMNS_ORDER;
-  });
-
-  // Section Ordering State for Homepage
-  const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
-    if (websiteSettings.sectionOrder && websiteSettings.sectionOrder.length > 0) {
-      return websiteSettings.sectionOrder;
-    }
-    return DEFAULT_SECTION_ORDER;
-  });
+  const [headerOrder, setHeaderOrder] = useState<string[]>(() =>
+    websiteSettings.headerOrder?.length ? websiteSettings.headerOrder : DEFAULT_HEADER_ORDER
+  );
+  const [heroColumnsOrder, setHeroColumnsOrder] = useState<string[]>(() =>
+    websiteSettings.heroColumnsOrder?.length ? websiteSettings.heroColumnsOrder : DEFAULT_HERO_COLUMNS_ORDER
+  );
+  const [sectionOrder, setSectionOrder] = useState<string[]>(() =>
+    websiteSettings.sectionOrder?.length ? websiteSettings.sectionOrder : DEFAULT_SECTION_ORDER
+  );
 
   useEffect(() => {
-    if (websiteSettings.headerOrder && websiteSettings.headerOrder.length > 0) {
-      setHeaderOrder(websiteSettings.headerOrder);
-    }
+    if (websiteSettings.headerOrder?.length) setHeaderOrder(websiteSettings.headerOrder);
   }, [websiteSettings.headerOrder]);
 
   useEffect(() => {
-    if (websiteSettings.heroColumnsOrder && websiteSettings.heroColumnsOrder.length > 0) {
-      setHeroColumnsOrder(websiteSettings.heroColumnsOrder);
-    }
+    if (websiteSettings.heroColumnsOrder?.length) setHeroColumnsOrder(websiteSettings.heroColumnsOrder);
   }, [websiteSettings.heroColumnsOrder]);
 
   useEffect(() => {
-    if (websiteSettings.sectionOrder && websiteSettings.sectionOrder.length > 0) {
-      setSectionOrder(websiteSettings.sectionOrder);
-    }
+    if (websiteSettings.sectionOrder?.length) setSectionOrder(websiteSettings.sectionOrder);
   }, [websiteSettings.sectionOrder]);
 
-  // Push initial state
   useEffect(() => {
     if (isAdminAuthenticated && historyStack.length === 0) {
-      const initialSnapshot: HistorySnapshot = {
-        websiteSettings: { ...websiteSettings },
-        courses: [...courses],
-        timestamp: new Date().toLocaleTimeString(),
-        actionDescription: 'Initial Website State'
-      };
-      setHistoryStack([initialSnapshot]);
+      setHistoryStack([
+        {
+          websiteSettings: { ...websiteSettings },
+          courses: [...courses],
+          timestamp: new Date().toLocaleTimeString(),
+          actionDescription: 'Initial Website State'
+        }
+      ]);
       setHistoryPointer(0);
     }
-  }, [isAdminAuthenticated, websiteSettings, courses]);
+  }, [isAdminAuthenticated, websiteSettings, courses, historyStack.length]);
 
-  // Point & Click Interceptor when Visual Editor is Active
+  const openEditorForElement = (el: HTMLElement) => {
+    const friendlyInfo = getElementFriendlyInfo(el);
+    const effectiveEl = friendlyInfo.targetEl;
+    const ownBg = getOwnBgColor(effectiveEl);
+    const previewBg = ownBg || getEffectiveBgColor(effectiveEl);
+    const currentTextColor = getEffectiveTextColor(effectiveEl);
+    const currentBgImg = effectiveEl.style.backgroundImage || '';
+
+    const linkEl = effectiveEl.tagName === 'A'
+      ? (effectiveEl as HTMLAnchorElement)
+      : (effectiveEl.closest('a') as HTMLAnchorElement | null);
+    const currentLink = linkEl ? (linkEl.getAttribute('href') || '') : '';
+
+    if (effectiveEl.tagName === 'IMG') {
+      const img = effectiveEl as HTMLImageElement;
+      setClickedTarget({
+        type: 'image',
+        friendlyName: friendlyInfo.name,
+        friendlySubtitle: friendlyInfo.subtitle,
+        originalValue: img.src,
+        newValue: img.src,
+        originalBgColor: ownBg,
+        newBgColor: previewBg,
+        bgColorChanged: false,
+        originalBgImage: currentBgImg,
+        newBgImage: currentBgImg,
+        originalTextColor: currentTextColor,
+        newTextColor: currentTextColor,
+        textColorChanged: false,
+        originalLink: currentLink,
+        newLink: currentLink,
+        elementRef: img,
+        textLeafRef: null,
+        tagName: 'IMG'
+      });
+      return;
+    }
+
+    const leaf = findEditableTextLeaf(effectiveEl);
+    const textContent = leaf ? readTextLeaf(leaf) : '';
+    const isText = Boolean(leaf && textContent.length > 0 && textContent.length < 600);
+
+    setClickedTarget({
+      type: isText ? 'text' : 'element',
+      friendlyName: friendlyInfo.name,
+      friendlySubtitle: friendlyInfo.subtitle,
+      originalValue: isText ? textContent : '',
+      newValue: isText ? textContent : '',
+      originalBgColor: ownBg,
+      newBgColor: previewBg,
+      bgColorChanged: false,
+      originalBgImage: currentBgImg,
+      newBgImage: currentBgImg,
+      originalTextColor: currentTextColor,
+      newTextColor: currentTextColor,
+      textColorChanged: false,
+      originalLink: currentLink,
+      newLink: currentLink,
+      elementRef: effectiveEl,
+      textLeafRef: leaf,
+      tagName: effectiveEl.tagName
+    });
+  };
+
+  // Global Hover & Point-Click Interceptor covering every component
   useEffect(() => {
     if (!isAdminAuthenticated || !isEditorActive) {
       document.body.classList.remove('visual-editor-mode-active');
+      setHoveredLabel('');
       return;
     }
 
     document.body.classList.add('visual-editor-mode-active');
 
-    const handleGlobalClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      
-      // Ignore clicks inside the Visual Editor dock, modals, or admin fixed nav
-      if (
+    const isEditorUI = (target: HTMLElement) =>
+      Boolean(
         target.closest('#visual-editor-dock') ||
         target.closest('#visual-editor-modal') ||
-        target.closest('.fixed.z-50')
-      ) {
-        return;
-      }
+        target.closest('#smart-bot-dialog') ||
+        target.closest('#btn-floating-smart-bot')
+      );
+
+    const handleMouseOver = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target || isEditorUI(target)) return;
+      const info = getElementFriendlyInfo(target);
+      setHoveredLabel(info.name);
+    };
+
+    const handleGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target || isEditorUI(target)) return;
 
       e.preventDefault();
       e.stopPropagation();
-
-      const friendlyInfo = getElementFriendlyInfo(target);
-      const effectiveEl = friendlyInfo.targetEl;
-      const currentBg = getEffectiveBgColor(effectiveEl);
-      const currentText = getEffectiveTextColor(effectiveEl);
-
-      // Check link href (if el is <a> or inside <a>)
-      const linkEl = effectiveEl.tagName === 'A' ? (effectiveEl as HTMLAnchorElement) : (effectiveEl.closest('a') as HTMLAnchorElement | null);
-      const currentLink = linkEl ? (linkEl.getAttribute('href') || '') : '';
-
-      // Check if image
-      if (effectiveEl.tagName === 'IMG') {
-        const img = effectiveEl as HTMLImageElement;
-        setClickedTarget({
-          type: 'image',
-          friendlyName: friendlyInfo.name,
-          friendlySubtitle: friendlyInfo.subtitle,
-          originalValue: img.src,
-          newValue: img.src,
-          originalBgColor: currentBg,
-          newBgColor: currentBg,
-          originalTextColor: currentText,
-          newTextColor: currentText,
-          originalLink: currentLink,
-          newLink: currentLink,
-          elementRef: img,
-          tagName: 'IMG'
-        });
-        return;
-      }
-
-      // Check if leaf text node or container element
-      const hasNoChildren = effectiveEl.children.length === 0;
-      const textContent = effectiveEl.innerText?.trim() || '';
-      const isText = hasNoChildren && textContent.length > 0 && textContent.length < 500;
-
-      setClickedTarget({
-        type: isText ? 'text' : 'element',
-        friendlyName: friendlyInfo.name,
-        friendlySubtitle: friendlyInfo.subtitle,
-        originalValue: isText ? textContent : '',
-        newValue: isText ? textContent : '',
-        originalBgColor: currentBg,
-        newBgColor: currentBg,
-        originalTextColor: currentText,
-        newTextColor: currentText,
-        originalLink: currentLink,
-        newLink: currentLink,
-        elementRef: effectiveEl,
-        tagName: effectiveEl.tagName
-      });
+      openEditorForElement(target);
     };
 
+    document.addEventListener('mouseover', handleMouseOver, true);
     document.addEventListener('click', handleGlobalClick, true);
 
     return () => {
+      document.removeEventListener('mouseover', handleMouseOver, true);
       document.removeEventListener('click', handleGlobalClick, true);
       document.body.classList.remove('visual-editor-mode-active');
     };
   }, [isAdminAuthenticated, isEditorActive]);
 
-  // Live Real-Time Preview Functions (Instantly modifies DOM for live preview)
   const updateBgColor = (color: string) => {
     if (!clickedTarget || !clickedTarget.elementRef) return;
     try {
       clickedTarget.elementRef.style.backgroundColor = color;
-    } catch (e) {}
-    setClickedTarget({ ...clickedTarget, newBgColor: color });
+    } catch {}
+    setClickedTarget({ ...clickedTarget, newBgColor: color, bgColorChanged: true });
+  };
+
+  const updateBgImage = (urlOrEmpty: string) => {
+    if (!clickedTarget || !clickedTarget.elementRef) return;
+    const formatted = urlOrEmpty ? (urlOrEmpty.startsWith('url(') ? urlOrEmpty : `url(${urlOrEmpty})`) : '';
+    try {
+      if (formatted) {
+        clickedTarget.elementRef.style.backgroundImage = formatted;
+        clickedTarget.elementRef.style.backgroundSize = 'cover';
+        clickedTarget.elementRef.style.backgroundPosition = 'center';
+      } else {
+        clickedTarget.elementRef.style.removeProperty('background-image');
+      }
+    } catch {}
+    setClickedTarget({ ...clickedTarget, newBgImage: formatted });
   };
 
   const updateTextColor = (color: string) => {
     if (!clickedTarget || !clickedTarget.elementRef) return;
     try {
       clickedTarget.elementRef.style.color = color;
-    } catch (e) {}
-    setClickedTarget({ ...clickedTarget, newTextColor: color });
+    } catch {}
+    setClickedTarget({ ...clickedTarget, newTextColor: color, textColorChanged: true });
   };
 
   const updateContentValue = (val: string) => {
     if (!clickedTarget || !clickedTarget.elementRef) return;
     try {
-      if (clickedTarget.type === 'text') {
-        clickedTarget.elementRef.innerText = val;
-      } else if (clickedTarget.type === 'image') {
+      if (clickedTarget.type === 'image') {
         (clickedTarget.elementRef as HTMLImageElement).src = val;
+      } else if (clickedTarget.type === 'text') {
+        writeTextLeaf(clickedTarget.textLeafRef || clickedTarget.elementRef, val);
       }
-    } catch (e) {}
+    } catch {}
     setClickedTarget({ ...clickedTarget, newValue: val });
   };
 
   const updateLinkValue = (url: string) => {
     if (!clickedTarget || !clickedTarget.elementRef) return;
     try {
-      const linkEl = clickedTarget.elementRef.tagName === 'A' ? (clickedTarget.elementRef as HTMLAnchorElement) : (clickedTarget.elementRef.closest('a') as HTMLAnchorElement | null);
-      if (linkEl) {
-        linkEl.setAttribute('href', url);
-      }
-    } catch (e) {}
+      const linkEl = clickedTarget.elementRef.tagName === 'A'
+        ? (clickedTarget.elementRef as HTMLAnchorElement)
+        : (clickedTarget.elementRef.closest('a') as HTMLAnchorElement | null);
+      if (linkEl) linkEl.setAttribute('href', url);
+    } catch {}
     setClickedTarget({ ...clickedTarget, newLink: url });
   };
 
-  // Revert preview changes on Cancel
   const handleCancelEdit = () => {
     if (clickedTarget && clickedTarget.elementRef) {
       try {
-        clickedTarget.elementRef.style.backgroundColor = clickedTarget.originalBgColor;
-        clickedTarget.elementRef.style.color = clickedTarget.originalTextColor;
+        if (clickedTarget.originalBgColor) clickedTarget.elementRef.style.backgroundColor = clickedTarget.originalBgColor;
+        else clickedTarget.elementRef.style.removeProperty('background-color');
+
+        if (clickedTarget.originalBgImage) clickedTarget.elementRef.style.backgroundImage = clickedTarget.originalBgImage;
+        else clickedTarget.elementRef.style.removeProperty('background-image');
+
+        if (clickedTarget.textColorChanged) clickedTarget.elementRef.style.color = clickedTarget.originalTextColor;
+
         if (clickedTarget.type === 'image') {
           (clickedTarget.elementRef as HTMLImageElement).src = clickedTarget.originalValue;
         } else if (clickedTarget.type === 'text') {
-          clickedTarget.elementRef.innerText = clickedTarget.originalValue;
+          writeTextLeaf(clickedTarget.textLeafRef || clickedTarget.elementRef, clickedTarget.originalValue);
         }
-        if (clickedTarget.originalLink !== undefined) {
-          const linkEl = clickedTarget.elementRef.tagName === 'A' ? (clickedTarget.elementRef as HTMLAnchorElement) : (clickedTarget.elementRef.closest('a') as HTMLAnchorElement | null);
-          if (linkEl) {
-            linkEl.setAttribute('href', clickedTarget.originalLink);
-          }
-        }
-      } catch (e) {}
+
+        const linkEl = clickedTarget.elementRef.tagName === 'A'
+          ? (clickedTarget.elementRef as HTMLAnchorElement)
+          : (clickedTarget.elementRef.closest('a') as HTMLAnchorElement | null);
+        if (linkEl) linkEl.setAttribute('href', clickedTarget.originalLink || '#');
+      } catch {}
     }
     setClickedTarget(null);
+  };
+
+  // Step up to parent card / section when editing container layout/background
+  const handleSelectParent = () => {
+    if (!clickedTarget?.elementRef?.parentElement) return;
+    const parent = clickedTarget.elementRef.parentElement;
+    if (parent === document.body || parent === document.documentElement) return;
+    handleCancelEdit();
+    openEditorForElement(parent);
   };
 
   if (!isAdminAuthenticated) return null;
@@ -609,7 +667,6 @@ export const LiveVisualEditor: React.FC = () => {
       timestamp: new Date().toLocaleTimeString(),
       actionDescription: actionDesc
     };
-
     const newStack = historyStack.slice(0, historyPointer + 1);
     newStack.push(nextSnapshot);
     setHistoryStack(newStack);
@@ -617,95 +674,77 @@ export const LiveVisualEditor: React.FC = () => {
     setHasUnsavedChanges(true);
   };
 
-  // Undo (Time Machine Step Back)
-  const handleUndo = () => {
+  const handleUndo = async () => {
     if (historyPointer > 0) {
       const prevPointer = historyPointer - 1;
       const targetSnapshot = historyStack[prevPointer];
-      updateWebsiteSettings(targetSnapshot.websiteSettings);
+      await updateWebsiteSettings(targetSnapshot.websiteSettings);
+      applyVisualOverrides(targetSnapshot.websiteSettings?.visualOverrides || {});
       setHistoryPointer(prevPointer);
       showToast(`Time Machine: Reverted to "${targetSnapshot.actionDescription}"`, 'info');
     }
   };
 
-  // Redo (Time Machine Step Forward)
-  const handleRedo = () => {
+  const handleRedo = async () => {
     if (historyPointer < historyStack.length - 1) {
       const nextPointer = historyPointer + 1;
       const targetSnapshot = historyStack[nextPointer];
-      updateWebsiteSettings(targetSnapshot.websiteSettings);
+      await updateWebsiteSettings(targetSnapshot.websiteSettings);
+      applyVisualOverrides(targetSnapshot.websiteSettings?.visualOverrides || {});
       setHistoryPointer(nextPointer);
       showToast(`Time Machine: Restored "${targetSnapshot.actionDescription}"`, 'info');
     }
   };
 
-  // Apply Point & Click Edit Live to DOM & Database Permanently
-  const handleApplyClickEdit = async () => {
+  // Save Point & Click Edit permanently to MongoDB + LocalStorage + DOM
+  const handleApplyClickEdit = async (exitAfterSave = false) => {
     if (!clickedTarget || !clickedTarget.elementRef) return;
 
-    const selector = getDomPath(clickedTarget.elementRef);
+    const targetEl = clickedTarget.elementRef;
+    const targetOverrideEl = (clickedTarget.type === 'text' && clickedTarget.textLeafRef && clickedTarget.textLeafRef !== targetEl && !clickedTarget.bgColorChanged && !clickedTarget.newBgImage && !clickedTarget.textColorChanged)
+      ? clickedTarget.textLeafRef
+      : targetEl;
 
-    // 1. Immediately apply color & styles to the live DOM
-    if (clickedTarget.newBgColor) {
-      clickedTarget.elementRef.style.backgroundColor = clickedTarget.newBgColor;
-    }
-    if (clickedTarget.newTextColor) {
-      clickedTarget.elementRef.style.color = clickedTarget.newTextColor;
-    }
+    const rawSelector = getDomPath(targetOverrideEl);
+    const safeKey = rawSelector.replace(/\./g, '_');
+    const existing = (websiteSettings.visualOverrides || {})[safeKey] || (websiteSettings.visualOverrides || {})[rawSelector] || {};
 
-    // 2. Apply content & link to the live DOM
-    if (clickedTarget.type === 'image') {
-      (clickedTarget.elementRef as HTMLImageElement).src = clickedTarget.newValue;
-    } else if (clickedTarget.type === 'text' && clickedTarget.newValue) {
-      clickedTarget.elementRef.innerText = clickedTarget.newValue;
-    }
-
-    if (clickedTarget.newLink !== undefined) {
-      const linkEl = clickedTarget.elementRef.tagName === 'A' ? (clickedTarget.elementRef as HTMLAnchorElement) : (clickedTarget.elementRef.closest('a') as HTMLAnchorElement | null);
-      if (linkEl) {
-        linkEl.setAttribute('href', clickedTarget.newLink);
-        if (clickedTarget.newLink.startsWith('http')) {
-          linkEl.setAttribute('target', '_blank');
-          linkEl.setAttribute('rel', 'noopener noreferrer');
-        }
-      }
-    }
-
-    // 3. Build persistent override object
     const newOverride: VisualOverrideItem = {
-      selector,
+      selector: rawSelector,
       type: clickedTarget.type,
-      originalValue: clickedTarget.originalValue,
-      value: clickedTarget.newValue,
-      backgroundColor: clickedTarget.newBgColor,
-      textColor: clickedTarget.newTextColor,
-      linkUrl: clickedTarget.newLink
+      originalValue: existing.originalValue || clickedTarget.originalValue,
+      ...(clickedTarget.newValue ? { value: clickedTarget.newValue } : {}),
+      ...(clickedTarget.bgColorChanged ? { backgroundColor: clickedTarget.newBgColor } : existing.backgroundColor && !String(existing.backgroundColor).startsWith('url(') ? { backgroundColor: existing.backgroundColor } : {}),
+      ...(clickedTarget.newBgImage ? { backgroundImage: clickedTarget.newBgImage } : {}),
+      ...(clickedTarget.textColorChanged ? { textColor: clickedTarget.newTextColor } : existing.textColor ? { textColor: existing.textColor } : {}),
+      ...(clickedTarget.newLink ? { linkUrl: clickedTarget.newLink } : existing.linkUrl ? { linkUrl: existing.linkUrl } : {})
     };
 
-    const updatedOverrides = {
-      ...(websiteSettings.visualOverrides || {}),
-      [selector]: newOverride
+    const nextOverrides: Record<string, VisualOverrideItem> = {
+      ...(websiteSettings.visualOverrides || {})
     };
+    if (safeKey !== rawSelector && nextOverrides[rawSelector]) {
+      delete nextOverrides[rawSelector];
+    }
+    nextOverrides[safeKey] = newOverride;
 
-    // 4. Check for top-level websiteSettings sync
+    const { _id, __v, ...cleanBaseSettings } = websiteSettings as any;
     const updatedSettings: any = {
-      ...websiteSettings,
-      visualOverrides: updatedOverrides
+      ...cleanBaseSettings,
+      visualOverrides: nextOverrides
     };
 
-    if (clickedTarget.type === 'text') {
+    if (clickedTarget.type === 'text' && clickedTarget.newValue) {
       const val = clickedTarget.newValue.trim();
       const orig = clickedTarget.originalValue.trim();
-      const el = clickedTarget.elementRef;
-      const isDirector = el.closest('#hero-leadership-box') || 
-                         el.closest('#about-section') || 
-                         orig === websiteSettings.directorName?.trim() ||
-                         clickedTarget.friendlyName.toLowerCase().includes('director');
+      const isDirector = targetEl.closest('#hero-leadership-box') ||
+                         targetEl.closest('#about-section') ||
+                         orig === websiteSettings.directorName?.trim();
 
-      if (isDirector && (clickedTarget.friendlyName.toLowerCase().includes('heading') || clickedTarget.friendlyName.toLowerCase().includes('director') || orig.toLowerCase().includes('aman') || orig.toLowerCase().includes('director'))) {
+      if (isDirector && (orig.toLowerCase().includes('aman') || orig === websiteSettings.directorName?.trim())) {
         updatedSettings.directorName = val;
       }
-      if (orig === websiteSettings.instituteName?.trim() || el.closest('#header-brand-banner')) updatedSettings.instituteName = val;
+      if (orig === websiteSettings.instituteName?.trim()) updatedSettings.instituteName = val;
       if (orig === websiteSettings.contactPhone?.trim()) updatedSettings.contactPhone = val;
       if (orig === websiteSettings.contactEmail?.trim()) updatedSettings.contactEmail = val;
       if (orig === websiteSettings.contactAddress?.trim()) updatedSettings.contactAddress = val;
@@ -713,164 +752,124 @@ export const LiveVisualEditor: React.FC = () => {
       if (orig === websiteSettings.heroBadgeText?.trim()) updatedSettings.heroBadgeText = val;
       if (orig === websiteSettings.instituteTagline?.trim()) updatedSettings.instituteTagline = val;
     } else if (clickedTarget.type === 'image') {
-      const el = clickedTarget.elementRef;
-      const alt = (el.getAttribute('alt') || '').toLowerCase();
-      const isDirector = el.closest('#hero-leadership-box') || 
-                         el.closest('#about-section') || 
-                         alt.includes('director') || 
-                         alt.includes('founder') || 
-                         alt.includes('aman') ||
-                         clickedTarget.friendlyName.toLowerCase().includes('director') ||
-                         clickedTarget.friendlySubtitle.toLowerCase().includes('director');
-
-      const isLogo = el.closest('#header-brand-banner') || 
-                     el.closest('#header-main-navbar') || 
-                     alt.includes('logo') || 
-                     alt.includes('seal') ||
-                     clickedTarget.friendlyName.toLowerCase().includes('logo');
-
-      const isHeroPoster = el.closest('#hero-poster-banner') || 
-                           alt.includes('poster') || 
-                           alt.includes('banner');
-
-      if (isDirector) {
-        updatedSettings.directorPhotoUrl = clickedTarget.newValue;
-      } else if (isLogo) {
-        updatedSettings.logoUrl = clickedTarget.newValue;
-      } else if (isHeroPoster) {
-        updatedSettings.heroPosterUrl = clickedTarget.newValue;
-      }
+      const alt = (targetEl.getAttribute('alt') || '').toLowerCase();
+      const isDirector = targetEl.closest('#hero-leadership-box') || targetEl.closest('#about-section') || alt.includes('director') || alt.includes('founder');
+      const isLogo = targetEl.closest('#header-brand-banner') || targetEl.closest('#header-main-navbar') || alt.includes('logo');
+      const isHeroPoster = targetEl.closest('#hero-poster-banner') || alt.includes('poster') || alt.includes('banner');
+      if (isDirector) updatedSettings.directorPhotoUrl = clickedTarget.newValue;
+      else if (isLogo) updatedSettings.logoUrl = clickedTarget.newValue;
+      else if (isHeroPoster) updatedSettings.heroPosterUrl = clickedTarget.newValue;
     }
 
-    // 5. Save to AppContext & localStorage & backend immediately
     setIsSaving(true);
-    try {
-      localStorage.setItem('lcc_visual_overrides', JSON.stringify(updatedOverrides));
-      localStorage.setItem('lcc_website_settings', JSON.stringify(updatedSettings));
-      await updateWebsiteSettings(updatedSettings);
-      pushSnapshot(updatedSettings, courses, `Updated ${clickedTarget.tagName}: colors/content`);
+    targetOverrideEl.classList.add('visual-override-skeleton');
+    const savedOk = await updateWebsiteSettings(updatedSettings);
+    applyVisualOverrides(nextOverrides, { hydrating: false });
+    targetOverrideEl.classList.remove('visual-override-skeleton');
+    setIsSaving(false);
+
+    if (savedOk) {
+      pushSnapshot(updatedSettings, courses, `Updated ${clickedTarget.friendlyName}`);
       setHasUnsavedChanges(false);
-      showToast('Live changes saved permanently! It will remain even after page reload.', 'success');
       setClickedTarget(null);
-    } catch (err: any) {
-      showToast('Saved to local browser storage!', 'info');
-      setClickedTarget(null);
-    } finally {
-      setIsSaving(false);
+      if (exitAfterSave) setIsEditorActive(false);
     }
   };
 
-  // Move Header Item Up
-  const moveHeaderUp = (idx: number) => {
-    if (idx <= 0) return;
-    const updated = [...headerOrder];
-    const temp = updated[idx - 1];
-    updated[idx - 1] = updated[idx];
-    updated[idx] = temp;
-    setHeaderOrder(updated);
-    const newSettings = { ...websiteSettings, headerOrder: updated };
-    updateWebsiteSettings(newSettings);
-    pushSnapshot(newSettings, courses, `Moved ${HEADER_LABELS[updated[idx - 1]] || updated[idx - 1]} up`);
-    showToast('Header bar order updated and saved live!', 'info');
+  const handleResetSingleOverride = async (key: string, selector: string) => {
+    const nextOverrides = { ...(websiteSettings.visualOverrides || {}) };
+    const oldItem = nextOverrides[key];
+    delete nextOverrides[key];
+
+    try {
+      const domEl = document.querySelector(selector) as HTMLElement | null;
+      if (domEl) {
+        clearElementInlineOverrides(domEl);
+        if (oldItem?.originalValue) {
+          if (oldItem.type === 'image') (domEl as HTMLImageElement).src = oldItem.originalValue;
+          else if (oldItem.type === 'text') writeTextLeaf(domEl, oldItem.originalValue);
+        }
+      }
+    } catch {}
+
+    const { _id, __v, ...cleanBase } = websiteSettings as any;
+    const ok = await updateWebsiteSettings({ ...cleanBase, visualOverrides: nextOverrides });
+    if (ok && clickedTarget && getDomPath(clickedTarget.elementRef!) === selector) {
+      setClickedTarget(null);
+    }
   };
 
-  // Move Header Item Down
-  const moveHeaderDown = (idx: number) => {
-    if (idx >= headerOrder.length - 1) return;
-    const updated = [...headerOrder];
-    const temp = updated[idx + 1];
-    updated[idx + 1] = updated[idx];
-    updated[idx] = temp;
-    setHeaderOrder(updated);
-    const newSettings = { ...websiteSettings, headerOrder: updated };
-    updateWebsiteSettings(newSettings);
-    pushSnapshot(newSettings, courses, `Moved ${HEADER_LABELS[updated[idx + 1]] || updated[idx + 1]} down`);
-    showToast('Header bar order updated and saved live!', 'info');
+  const handleClearAllOverrides = async () => {
+    const existing = websiteSettings.visualOverrides || {};
+    Object.values(existing).forEach((item: any) => {
+      if (!item?.selector) return;
+      try {
+        const el = document.querySelector(item.selector) as HTMLElement | null;
+        if (el) {
+          clearElementInlineOverrides(el);
+          if (item.originalValue) {
+            if (item.type === 'image') (el as HTMLImageElement).src = item.originalValue;
+            else if (item.type === 'text') writeTextLeaf(el, item.originalValue);
+          }
+        }
+      } catch {}
+    });
+    const { _id, __v, ...cleanBase } = websiteSettings as any;
+    await updateWebsiteSettings({ ...cleanBase, visualOverrides: {} });
+    setHasUnsavedChanges(false);
   };
 
-  // Move Hero Column Up / Left
-  const moveHeroColumnUp = (idx: number) => {
-    if (idx <= 0) return;
-    const updated = [...heroColumnsOrder];
-    const temp = updated[idx - 1];
-    updated[idx - 1] = updated[idx];
-    updated[idx] = temp;
-    setHeroColumnsOrder(updated);
-    const newSettings = { ...websiteSettings, heroColumnsOrder: updated };
-    updateWebsiteSettings(newSettings);
-    pushSnapshot(newSettings, courses, `Moved ${HERO_COLUMNS_LABELS[updated[idx - 1]] || updated[idx - 1]} left`);
-    showToast('Hero column order updated and saved live!', 'info');
+  const reorderAndSave = async (
+    key: 'headerOrder' | 'heroColumnsOrder' | 'sectionOrder',
+    nextArr: string[],
+    label: string
+  ) => {
+    if (key === 'headerOrder') setHeaderOrder(nextArr);
+    else if (key === 'heroColumnsOrder') setHeroColumnsOrder(nextArr);
+    else setSectionOrder(nextArr);
+
+    const { _id, __v, ...cleanBase } = websiteSettings as any;
+    const nextSettings = { ...cleanBase, [key]: nextArr };
+    await updateWebsiteSettings(nextSettings);
+    pushSnapshot(nextSettings, courses, label);
   };
 
-  // Move Hero Column Down / Right
-  const moveHeroColumnDown = (idx: number) => {
-    if (idx >= heroColumnsOrder.length - 1) return;
-    const updated = [...heroColumnsOrder];
-    const temp = updated[idx + 1];
-    updated[idx + 1] = updated[idx];
-    updated[idx] = temp;
-    setHeroColumnsOrder(updated);
-    const newSettings = { ...websiteSettings, heroColumnsOrder: updated };
-    updateWebsiteSettings(newSettings);
-    pushSnapshot(newSettings, courses, `Moved ${HERO_COLUMNS_LABELS[updated[idx + 1]] || updated[idx + 1]} right`);
-    showToast('Hero column order updated and saved live!', 'info');
-  };
-
-  // Move Section Up
-  const moveSectionUp = (idx: number) => {
-    if (idx <= 0) return;
-    const updated = [...sectionOrder];
-    const temp = updated[idx - 1];
-    updated[idx - 1] = updated[idx];
-    updated[idx] = temp;
-    setSectionOrder(updated);
-    const newSettings = { ...websiteSettings, sectionOrder: updated };
-    updateWebsiteSettings(newSettings);
-    pushSnapshot(newSettings, courses, `Moved ${SECTION_LABELS[updated[idx - 1]] || updated[idx - 1]} up`);
-    showToast('Section order updated and saved live!', 'info');
-  };
-
-  // Move Section Down
-  const moveSectionDown = (idx: number) => {
-    if (idx >= sectionOrder.length - 1) return;
-    const updated = [...sectionOrder];
-    const temp = updated[idx + 1];
-    updated[idx + 1] = updated[idx];
-    updated[idx] = temp;
-    setSectionOrder(updated);
-    const newSettings = { ...websiteSettings, sectionOrder: updated };
-    updateWebsiteSettings(newSettings);
-    pushSnapshot(newSettings, courses, `Moved ${SECTION_LABELS[updated[idx + 1]] || updated[idx + 1]} down`);
-    showToast('Section order updated and saved live!', 'info');
+  const moveItem = (arr: string[], idx: number, dir: -1 | 1) => {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= arr.length) return null;
+    const copy = [...arr];
+    const tmp = copy[targetIdx];
+    copy[targetIdx] = copy[idx];
+    copy[idx] = tmp;
+    return copy;
   };
 
   const handleSaveAll = async () => {
-    try {
-      await updateWebsiteSettings(websiteSettings);
+    setIsSaving(true);
+    const { _id, __v, ...cleanBase } = websiteSettings as any;
+    const ok = await updateWebsiteSettings(cleanBase);
+    setIsSaving(false);
+    if (ok) {
       setHasUnsavedChanges(false);
-      showToast('All live changes saved permanently to cloud database and browser!', 'success');
-    } catch (e: any) {
-      showToast('Saved to browser storage!', 'info');
     }
   };
 
+  const overrideEntries = Object.entries(websiteSettings.visualOverrides || {});
   const COLOR_SWATCHES = [
-    '#002147',
-    '#0066FF',
-    '#0f172a',
-    '#1e293b',
-    '#dc2626',
-    '#ea580c',
-    '#f59e0b',
-    '#16a34a',
-    '#059669',
-    '#7c3aed',
-    '#ffffff',
-    '#f8fafc',
-    '#f1f5f9',
-    '#94a3b8',
-    '#000000'
+    '#002147', '#0066FF', '#0f172a', '#1e293b', '#dc2626',
+    '#ea580c', '#f59e0b', '#16a34a', '#059669', '#7c3aed',
+    '#ffffff', '#f8fafc', '#f1f5f9', '#94a3b8', '#000000'
   ];
+
+  const currentClickedSelector = clickedTarget?.elementRef
+    ? getDomPath(
+        clickedTarget.type === 'text' && clickedTarget.textLeafRef && clickedTarget.textLeafRef !== clickedTarget.elementRef && !clickedTarget.bgColorChanged && !clickedTarget.newBgImage && !clickedTarget.textColorChanged
+          ? clickedTarget.textLeafRef
+          : clickedTarget.elementRef
+      )
+    : '';
+  const currentClickedKey = currentClickedSelector ? currentClickedSelector.replace(/\./g, '_') : '';
+  const hasExistingOverride = Boolean(currentClickedKey && (websiteSettings.visualOverrides || {})[currentClickedKey]);
 
   return (
     <>
@@ -878,36 +877,50 @@ export const LiveVisualEditor: React.FC = () => {
         .visual-editor-mode-active * {
           cursor: crosshair !important;
         }
-        .visual-editor-mode-active h1:hover,
-        .visual-editor-mode-active h2:hover,
-        .visual-editor-mode-active h3:hover,
-        .visual-editor-mode-active p:hover,
-        .visual-editor-mode-active span:hover,
-        .visual-editor-mode-active img:hover,
-        .visual-editor-mode-active header:hover,
-        .visual-editor-mode-active nav:hover,
+        .visual-editor-mode-active section *:hover,
+        .visual-editor-mode-active header *:hover,
+        .visual-editor-mode-active footer *:hover,
         .visual-editor-mode-active [id^="header-"]:hover,
         .visual-editor-mode-active [id^="hero-"]:hover {
           outline: 2px dashed #f59e0b !important;
-          outline-offset: 3px !important;
-          transition: outline 0.15s ease-in-out;
+          outline-offset: 2px !important;
+        }
+        .visual-editor-mode-active #visual-editor-dock,
+        .visual-editor-mode-active #visual-editor-dock *,
+        .visual-editor-mode-active #visual-editor-modal,
+        .visual-editor-mode-active #visual-editor-modal * {
+          outline: none !important;
+          cursor: auto !important;
         }
       `}</style>
 
-      {/* Floating Visual Editor Dock (Bottom Right, Non-Intrusive) */}
+      {/* Live Target Hover Indicator Pill when Point & Click is ON */}
+      {isEditorActive && !clickedTarget && hoveredLabel && (
+        <div
+          id="visual-editor-hover-badge"
+          className="fixed bottom-32 sm:bottom-20 right-4 z-50 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black shadow-lg pointer-events-none max-w-[260px] truncate border border-amber-300"
+        >
+          Click to edit: {hoveredLabel}
+        </div>
+      )}
+
+      {/* Floating Visual Editor Dock */}
       <div
         id="visual-editor-dock"
         className="fixed bottom-20 sm:bottom-6 right-4 z-50 flex items-center gap-2 bg-slate-950/95 text-white p-2 sm:p-2.5 rounded-full border border-slate-700 shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom-5"
       >
-        {/* Toggle Editor Switch */}
         <button
+          id="btn-toggle-visual-editor"
+          type="button"
           onClick={() => {
-            setIsEditorActive(!isEditorActive);
+            const next = !isEditorActive;
+            setIsEditorActive(next);
+            if (!next) setClickedTarget(null);
             showToast(
-              isEditorActive
-                ? 'Visual Editor Mode Exited'
-                : '🎯 Click on ANY text, box, or photo on the website to edit colors & content live!',
-              isEditorActive ? 'info' : 'success'
+              next
+                ? 'Point & Click ON — click ANY text, button, card, image or header component to customize!'
+                : 'Visual Editor closed cleanly.',
+              next ? 'success' : 'info'
             );
           }}
           className={`px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
@@ -917,60 +930,61 @@ export const LiveVisualEditor: React.FC = () => {
           }`}
         >
           <Edit3 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">{isEditorActive ? 'Point & Click ON' : 'Visual Editor'}</span>
-          <span className="sm:hidden">{isEditorActive ? 'ON' : 'Edit'}</span>
+          <span className="hidden sm:inline">{isEditorActive ? 'Point & Click ON (Done)' : 'Visual Editor'}</span>
+          <span className="sm:hidden">{isEditorActive ? 'Done' : 'Edit'}</span>
         </button>
 
         {isEditorActive && (
           <>
-            {/* Reorder Sections & Components Button */}
             <button
+              type="button"
+              id="btn-visual-editor-manage"
               onClick={() => setIsReorderModalOpen(true)}
-              className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
-              title="Reshuffle & Reorder (Headers, Hero, Sections)"
+              className="px-2.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold"
+              title="Reorder Sections & Manage Customized Components"
             >
               <Layers className="w-4 h-4 text-purple-400" />
+              {overrideEntries.length > 0 && (
+                <span className="bg-purple-500 text-white text-[9px] font-black px-1.5 rounded-full">
+                  {overrideEntries.length}
+                </span>
+              )}
             </button>
 
-            {/* Time Machine: Undo Button */}
             <button
+              type="button"
               onClick={handleUndo}
               disabled={historyPointer <= 0}
               className={`p-2 rounded-full transition-colors cursor-pointer ${
-                historyPointer > 0
-                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                  : 'bg-slate-900 text-slate-600 cursor-not-allowed'
+                historyPointer > 0 ? 'bg-slate-800 hover:bg-slate-700 text-slate-200' : 'bg-slate-900 text-slate-600 cursor-not-allowed'
               }`}
-              title="Time Machine (Undo Last Change)"
+              title="Undo"
             >
               <Undo2 className="w-4 h-4" />
             </button>
 
-            {/* Time Machine: Redo Button */}
             <button
+              type="button"
               onClick={handleRedo}
               disabled={historyPointer >= historyStack.length - 1}
               className={`p-2 rounded-full transition-colors cursor-pointer ${
-                historyPointer < historyStack.length - 1
-                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                  : 'bg-slate-900 text-slate-600 cursor-not-allowed'
+                historyPointer < historyStack.length - 1 ? 'bg-slate-800 hover:bg-slate-700 text-slate-200' : 'bg-slate-900 text-slate-600 cursor-not-allowed'
               }`}
-              title="Time Machine (Redo)"
+              title="Redo"
             >
               <Redo2 className="w-4 h-4" />
             </button>
 
-            {/* Save All to Backend */}
             <button
+              type="button"
+              disabled={isSaving}
               onClick={handleSaveAll}
               className={`px-3 py-1.5 rounded-full text-xs font-black uppercase flex items-center gap-1 cursor-pointer transition-all ${
-                hasUnsavedChanges
-                  ? 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md'
-                  : 'bg-slate-800 text-slate-400'
+                hasUnsavedChanges ? 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md' : 'bg-slate-800 text-slate-300 hover:text-white'
               }`}
-              title="Save All Changes Permanently"
+              title="Sync All Settings to Cloud"
             >
-              <Save className="w-3.5 h-3.5" />
+              {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">Save</span>
             </button>
           </>
@@ -984,41 +998,54 @@ export const LiveVisualEditor: React.FC = () => {
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
         >
           <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-950 rounded-3xl border border-slate-800 p-6 text-white space-y-4 shadow-2xl">
-            {/* Header with Friendly Name */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 {clickedTarget.type === 'image' ? (
-                  <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center shrink-0">
                     <ImageIcon className="w-4 h-4 text-purple-400" />
                   </div>
                 ) : clickedTarget.type === 'text' ? (
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
                     <Type className="w-4 h-4 text-amber-400" />
                   </div>
                 ) : (
-                  <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center shrink-0">
                     <Palette className="w-4 h-4 text-blue-400" />
                   </div>
                 )}
-                <div>
-                  <h3 className="text-sm font-black text-white tracking-wide">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-white tracking-wide truncate">
                     {clickedTarget.friendlyName}
                   </h3>
-                  <span className="text-[11px] text-slate-400 font-medium">
+                  <span className="text-[11px] text-slate-400 font-medium block truncate">
                     {clickedTarget.friendlySubtitle}
                   </span>
                 </div>
               </div>
-              <button
-                onClick={handleCancelEdit}
-                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
-                title="Cancel & Revert"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {clickedTarget.elementRef?.parentElement && clickedTarget.elementRef.parentElement !== document.body && (
+                  <button
+                    type="button"
+                    onClick={handleSelectParent}
+                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
+                    title="Select enclosing parent box/card"
+                  >
+                    <ArrowUp className="w-3 h-3" />
+                    <span>Parent</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer transition-colors"
+                  title="Cancel & Revert"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            {/* Content Editing Section */}
             {clickedTarget.type === 'image' ? (
               <div className="space-y-3">
                 <div className="h-40 rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 flex items-center justify-center">
@@ -1032,17 +1059,16 @@ export const LiveVisualEditor: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-400 block mb-1">New Image URL (Previews instantly)</label>
+                  <label className="text-[11px] font-bold text-slate-400 block mb-1">Image URL</label>
                   <input
+                    id="visual-editor-image-input"
                     type="text"
                     value={clickedTarget.newValue}
                     onChange={e => updateContentValue(e.target.value)}
-                    placeholder="https://... or upload local image file below"
+                    placeholder="https://... or upload image below"
                     className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
                   />
                 </div>
-
-                {/* Upload Image From Device (Auto-Compressed for permanent cloud save) */}
                 <div>
                   <input
                     type="file"
@@ -1055,7 +1081,7 @@ export const LiveVisualEditor: React.FC = () => {
                         const compressed = await compressImageFile(file, 900, 0.82);
                         updateContentValue(compressed);
                       } catch (err: any) {
-                        alert(err.message || 'Failed to process local image');
+                        showToast(err.message || 'Failed to process image', 'error');
                       }
                     }}
                     className="hidden"
@@ -1066,22 +1092,17 @@ export const LiveVisualEditor: React.FC = () => {
                     className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm"
                   >
                     <Upload className="w-4 h-4 text-amber-300" />
-                    <span>Upload Photo From Device / Gallery (Auto-Compressed)</span>
+                    <span>Upload Photo From Device (Auto-Compressed)</span>
                   </button>
                 </div>
               </div>
             ) : (
               <div className="space-y-3">
-                {clickedTarget.originalValue && (
-                  <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
-                    <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Current Text / Content:</span>
-                    <p className="line-clamp-2 italic font-mono text-slate-300">{clickedTarget.originalValue}</p>
-                  </div>
-                )}
-                {clickedTarget.originalValue && (
+                {clickedTarget.type === 'text' && (
                   <div>
-                    <label className="text-[11px] font-bold text-slate-400 block mb-1">Edit Text Content (Previews instantly on website)</label>
+                    <label className="text-[11px] font-bold text-slate-400 block mb-1">Edit Text Content</label>
                     <textarea
+                      id="visual-editor-text-input"
                       rows={3}
                       value={clickedTarget.newValue}
                       onChange={e => updateContentValue(e.target.value)}
@@ -1092,30 +1113,36 @@ export const LiveVisualEditor: React.FC = () => {
               </div>
             )}
 
-            {/* HYPERLINK / REDIRECT URL CONTROLLER (Works on any Button, Link, Image, or Box) */}
             <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-black uppercase text-blue-400">
                 <Link2 className="w-4 h-4" />
-                <span>Link / Click Redirect URL</span>
+                <span>Link / Click Redirect URL (Optional)</span>
               </div>
-              <p className="text-[10px] text-slate-400">
-                Aap is element pe click hone par kisi bhi page ya external link pe bhej sakte hain (eg: <code>/courses</code>, <code>/admission</code>, ya <code>https://wa.me/...</code>).
-              </p>
               <input
                 type="text"
                 value={clickedTarget.newLink || ''}
                 onChange={e => updateLinkValue(e.target.value)}
-                placeholder="/courses, /admission, ya https://wa.me/..."
+                placeholder="/courses, #admission-section, or https://wa.me/..."
                 className="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-[#0066FF]"
               />
             </div>
 
-            {/* OPTIONAL BACKGROUND PHOTO UPLOAD (For any container / section box) */}
             {clickedTarget.type !== 'image' && (
               <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-black uppercase text-purple-400">
-                  <Upload className="w-4 h-4" />
-                  <span>Set Background Photo (Mobile / Desktop)</span>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-black uppercase text-purple-400">
+                    <Upload className="w-4 h-4" />
+                    <span>Background Photo</span>
+                  </div>
+                  {clickedTarget.newBgImage && (
+                    <button
+                      type="button"
+                      onClick={() => updateBgImage('')}
+                      className="text-[10px] font-bold text-rose-400 hover:text-rose-300 cursor-pointer"
+                    >
+                      Remove Photo
+                    </button>
+                  )}
                 </div>
                 <input
                   type="file"
@@ -1126,14 +1153,9 @@ export const LiveVisualEditor: React.FC = () => {
                     if (!file) return;
                     try {
                       const compressed = await compressImageFile(file, 900, 0.82);
-                      if (clickedTarget.elementRef) {
-                        clickedTarget.elementRef.style.backgroundImage = `url(${compressed})`;
-                        clickedTarget.elementRef.style.backgroundSize = 'cover';
-                        clickedTarget.elementRef.style.backgroundPosition = 'center';
-                      }
-                      updateBgColor(`url(${compressed})`);
+                      updateBgImage(compressed);
                     } catch (err: any) {
-                      alert(err.message || 'Failed to process local image');
+                      showToast(err.message || 'Failed to process image', 'error');
                     }
                   }}
                   className="hidden"
@@ -1141,33 +1163,43 @@ export const LiveVisualEditor: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => document.getElementById('live-editor-bg-upload')?.click()}
-                  className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-750 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors border border-slate-700"
+                  className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors border border-slate-700"
                 >
                   <Upload className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Upload Background Image from Device / Gallery</span>
+                  <span>Upload Background Image</span>
                 </button>
               </div>
             )}
 
-            {/* INFINITE COLOR PALETTE CUSTOMIZATION */}
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
               <div className="flex items-center gap-1.5 text-xs font-black uppercase text-amber-400">
                 <Palette className="w-4 h-4" />
-                <span>Infinite Color Customization</span>
+                <span>Colors &amp; Live Preview</span>
               </div>
 
-              {/* Background Color Picker */}
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1.5">
-                  Background Color
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-bold text-slate-300">Background Color</label>
+                  {clickedTarget.bgColorChanged && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (clickedTarget.elementRef) clickedTarget.elementRef.style.removeProperty('background-color');
+                        setClickedTarget({ ...clickedTarget, newBgColor: clickedTarget.originalBgColor || '#ffffff', bgColorChanged: false });
+                      }}
+                      className="text-[10px] font-bold text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      Clear BG
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center gap-2 mb-2">
                   <input
+                    id="visual-editor-bg-color"
                     type="color"
-                    value={clickedTarget.newBgColor || '#0B3B95'}
+                    value={clickedTarget.newBgColor?.startsWith('#') ? clickedTarget.newBgColor : '#0B3B95'}
                     onChange={e => updateBgColor(e.target.value)}
                     className="w-9 h-9 rounded-lg border border-slate-700 cursor-pointer bg-transparent p-0.5"
-                    title="Choose any color from infinite palette"
                   />
                   <input
                     type="text"
@@ -1176,9 +1208,7 @@ export const LiveVisualEditor: React.FC = () => {
                     placeholder="#0B3B95"
                     className="w-28 px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg font-mono text-xs text-white uppercase focus:outline-none focus:border-amber-400"
                   />
-                  <span className="text-[10px] text-slate-400">Live preview on click</span>
                 </div>
-                {/* Quick Swatches */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {COLOR_SWATCHES.map(color => (
                     <button
@@ -1187,26 +1217,36 @@ export const LiveVisualEditor: React.FC = () => {
                       onClick={() => updateBgColor(color)}
                       style={{ backgroundColor: color }}
                       className={`w-5 h-5 rounded-full border border-slate-600 transition-transform hover:scale-125 cursor-pointer ${
-                        clickedTarget.newBgColor.toLowerCase() === color.toLowerCase() ? 'ring-2 ring-amber-400 scale-110' : ''
+                        clickedTarget.bgColorChanged && clickedTarget.newBgColor.toLowerCase() === color.toLowerCase() ? 'ring-2 ring-amber-400 scale-110' : ''
                       }`}
-                      title={color}
                     />
                   ))}
                 </div>
               </div>
 
-              {/* Text / Font Color Picker */}
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1.5">
-                  Text / Font Color
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-bold text-slate-300">Text / Font Color</label>
+                  {clickedTarget.textColorChanged && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (clickedTarget.elementRef) clickedTarget.elementRef.style.removeProperty('color');
+                        setClickedTarget({ ...clickedTarget, newTextColor: clickedTarget.originalTextColor, textColorChanged: false });
+                      }}
+                      className="text-[10px] font-bold text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      Clear Text Color
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center gap-2 mb-2">
                   <input
+                    id="visual-editor-text-color"
                     type="color"
-                    value={clickedTarget.newTextColor || '#ffffff'}
+                    value={clickedTarget.newTextColor?.startsWith('#') ? clickedTarget.newTextColor : '#ffffff'}
                     onChange={e => updateTextColor(e.target.value)}
                     className="w-9 h-9 rounded-lg border border-slate-700 cursor-pointer bg-transparent p-0.5"
-                    title="Choose any text color from infinite palette"
                   />
                   <input
                     type="text"
@@ -1215,9 +1255,7 @@ export const LiveVisualEditor: React.FC = () => {
                     placeholder="#ffffff"
                     className="w-28 px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg font-mono text-xs text-white uppercase focus:outline-none focus:border-amber-400"
                   />
-                  <span className="text-[10px] text-slate-400">Live preview on click</span>
                 </div>
-                {/* Quick Swatches */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {COLOR_SWATCHES.map(color => (
                     <button
@@ -1226,111 +1264,76 @@ export const LiveVisualEditor: React.FC = () => {
                       onClick={() => updateTextColor(color)}
                       style={{ backgroundColor: color }}
                       className={`w-5 h-5 rounded-full border border-slate-600 transition-transform hover:scale-125 cursor-pointer ${
-                        clickedTarget.newTextColor.toLowerCase() === color.toLowerCase() ? 'ring-2 ring-amber-400 scale-110' : ''
+                        clickedTarget.textColorChanged && clickedTarget.newTextColor.toLowerCase() === color.toLowerCase() ? 'ring-2 ring-amber-400 scale-110' : ''
                       }`}
-                      title={color}
                     />
                   ))}
                 </div>
               </div>
 
-              {/* LIVE PREVIEW BOX */}
               <div className="p-3.5 rounded-2xl border border-blue-500/30 bg-blue-950/20 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-xs font-black text-amber-400 uppercase tracking-wider">
-                    <Eye className="w-4 h-4 animate-pulse" /> Live Preview Box
-                  </span>
-                  <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                    ✓ Website pe real-time change ho raha hai
-                  </span>
-                </div>
-
+                <span className="flex items-center gap-1.5 text-xs font-black text-amber-400 uppercase tracking-wider">
+                  <Eye className="w-4 h-4" /> Live Preview
+                </span>
                 <div
-                  className="p-4 rounded-xl border border-slate-700 shadow-md flex flex-col items-center justify-center text-center transition-all duration-150 min-h-[60px]"
+                  className="p-4 rounded-xl border border-slate-700 shadow-md flex flex-col items-center justify-center text-center min-h-[54px]"
                   style={{
                     backgroundColor: clickedTarget.newBgColor || '#0B3B95',
+                    backgroundImage: clickedTarget.newBgImage || undefined,
+                    backgroundSize: 'cover',
                     color: clickedTarget.newTextColor || '#ffffff'
                   }}
                 >
                   {clickedTarget.type === 'image' ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <div className="w-20 h-20 rounded-xl overflow-hidden border-2 border-amber-400 shadow-md bg-slate-900 flex items-center justify-center">
-                        <img
-                          src={clickedTarget.newValue}
-                          alt="Live Thumbnail Preview"
-                          className="w-full h-full object-cover"
-                          onError={(e: any) => {
-                            e.target.src = 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80';
-                          }}
-                        />
-                      </div>
-                      <span className="font-extrabold text-xs tracking-wide text-white">
-                        {clickedTarget.friendlyName}
-                      </span>
-                      <span className="text-[10px] text-amber-300">
-                        {clickedTarget.friendlySubtitle}
-                      </span>
-                    </div>
+                    <img src={clickedTarget.newValue} alt="Preview" className="w-16 h-16 rounded-lg object-cover border border-amber-400" />
                   ) : (
-                    <>
-                      <span className="font-extrabold text-sm tracking-wide">
-                        {clickedTarget.type === 'text'
-                          ? (clickedTarget.newValue || clickedTarget.originalValue)
-                          : clickedTarget.friendlyName}
-                      </span>
-                      {clickedTarget.type !== 'text' && (
-                        <span className="text-[10px] opacity-80 mt-0.5">
-                          {clickedTarget.friendlySubtitle}
-                        </span>
-                      )}
-                    </>
+                    <span className="font-extrabold text-sm">
+                      {clickedTarget.type === 'text' ? (clickedTarget.newValue || clickedTarget.originalValue) : clickedTarget.friendlyName}
+                    </span>
                   )}
                 </div>
-
-                <p className="text-[10px] text-slate-400 text-center leading-relaxed">
-                  💡 <b>Preview:</b> Website pe live check karein. Pasand aaye toh <b>Apply Live Change</b> dabayein, ya <b>Cancel</b> karke pehle jaisa restore karein.
-                </p>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={handleCancelEdit}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-bold text-slate-300 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={handleApplyClickEdit}
-                className={`px-6 py-2.5 rounded-xl text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md transition-all ${
-                  isSaving
-                    ? 'bg-blue-800 opacity-80 cursor-wait'
-                    : 'bg-[#0066FF] hover:bg-blue-600 active:scale-95 cursor-pointer'
-                }`}
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" />
-                    <span>Saving Changes...</span>
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Apply Live Change</span>
-                  </>
-                )}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+              {hasExistingOverride ? (
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => handleResetSingleOverride(currentClickedKey, currentClickedSelector)}
+                  className="px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 border border-rose-800 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Default</span>
+                </button>
+              ) : <div />}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={handleCancelEdit}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-bold text-slate-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  id="btn-apply-visual-change"
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => handleApplyClickEdit(false)}
+                  className="px-4 py-2.5 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                  <span>{isSaving ? 'Saving...' : 'Save Permanently'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Multi-Level Reshuffle / Reorder Modal */}
+      {/* Multi-Level Reshuffle / Reorder & Customized Items Modal */}
       {isReorderModalOpen && (
         <div
           id="visual-editor-modal"
@@ -1340,9 +1343,10 @@ export const LiveVisualEditor: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-purple-400" />
-                <h3 className="text-sm font-black uppercase">Reshuffle & Reorder</h3>
+                <h3 className="text-sm font-black uppercase">Layout Order &amp; Saved Edits</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsReorderModalOpen(false)}
                 className="p-1.5 rounded-full text-slate-400 hover:text-white cursor-pointer"
               >
@@ -1350,83 +1354,51 @@ export const LiveVisualEditor: React.FC = () => {
               </button>
             </div>
 
-            {/* Reorder Tabs: Header | Hero | Sections */}
-            <div className="flex items-center gap-2 bg-slate-900 p-1 rounded-2xl border border-slate-800">
-              <button
-                type="button"
-                onClick={() => setReorderTab('header')}
-                className={`flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                  reorderTab === 'header'
-                    ? 'bg-[#0066FF] text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                🏛️ Header Bars
-              </button>
-              <button
-                type="button"
-                onClick={() => setReorderTab('hero')}
-                className={`flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                  reorderTab === 'hero'
-                    ? 'bg-[#0066FF] text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                📐 Hero 3-Columns
-              </button>
-              <button
-                type="button"
-                onClick={() => setReorderTab('sections')}
-                className={`flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
-                  reorderTab === 'sections'
-                    ? 'bg-[#0066FF] text-white shadow-md'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                📑 Page Sections
-              </button>
+            <div className="grid grid-cols-4 gap-1.5 bg-slate-900 p-1 rounded-2xl border border-slate-800">
+              {[
+                ['header', 'Header'],
+                ['hero', 'Hero Cols'],
+                ['sections', 'Sections'],
+                ['overrides', `Saved (${overrideEntries.length})`]
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setReorderTab(id as any)}
+                  className={`py-2 rounded-xl text-[11px] font-black uppercase transition-all cursor-pointer ${
+                    reorderTab === id ? 'bg-[#0066FF] text-white shadow-md' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            <p className="text-xs text-slate-400 font-medium">
-              {reorderTab === 'header' && 'Reorder the top bars (Helpline, Brand Header, Navbar Menu, Live Notice Ticker).'}
-              {reorderTab === 'hero' && 'Reorder the 3 Hero boxes (Quick Links, Photo Slider Showcase, Leadership Box).'}
-              {reorderTab === 'sections' && 'Reorder full page sections up or down across the entire website.'}
-            </p>
-
-            {/* Tab 1: Header Reordering */}
             {reorderTab === 'header' && (
               <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
-                {headerOrder.map((item, idx) => (
-                  <div
-                    key={item}
-                    className="p-3 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-full bg-slate-800 text-slate-400 text-xs font-mono font-bold flex items-center justify-center">
-                        {idx + 1}
-                      </span>
-                      <span className="text-xs font-bold text-white">
-                        {HEADER_LABELS[item] || item}
-                      </span>
-                    </div>
+                {headerOrder.map((h, idx) => (
+                  <div key={h} className="p-3 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">{idx + 1}. {HEADER_LABELS[h] || h}</span>
                     <div className="flex items-center gap-1">
                       <button
-                        onClick={() => moveHeaderUp(idx)}
+                        type="button"
                         disabled={idx === 0}
-                        className={`p-1.5 rounded-lg ${
-                          idx === 0 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
-                        }`}
-                        title="Move Up"
+                        onClick={() => {
+                          const next = moveItem(headerOrder, idx, -1);
+                          if (next) reorderAndSave('headerOrder', next, `Moved ${h} up`);
+                        }}
+                        className={`p-1.5 rounded-lg ${idx === 0 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'}`}
                       >
                         <MoveUp className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => moveHeaderDown(idx)}
+                        type="button"
                         disabled={idx === headerOrder.length - 1}
-                        className={`p-1.5 rounded-lg ${
-                          idx === headerOrder.length - 1 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
-                        }`}
-                        title="Move Down"
+                        onClick={() => {
+                          const next = moveItem(headerOrder, idx, 1);
+                          if (next) reorderAndSave('headerOrder', next, `Moved ${h} down`);
+                        }}
+                        className={`p-1.5 rounded-lg ${idx === headerOrder.length - 1 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'}`}
                       >
                         <MoveDown className="w-4 h-4" />
                       </button>
@@ -1436,40 +1408,31 @@ export const LiveVisualEditor: React.FC = () => {
               </div>
             )}
 
-            {/* Tab 2: Hero Columns Reordering */}
             {reorderTab === 'hero' && (
               <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
                 {heroColumnsOrder.map((col, idx) => (
-                  <div
-                    key={col}
-                    className="p-3 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-full bg-slate-800 text-slate-400 text-xs font-mono font-bold flex items-center justify-center">
-                        {idx + 1}
-                      </span>
-                      <span className="text-xs font-bold text-white">
-                        {HERO_COLUMNS_LABELS[col] || col}
-                      </span>
-                    </div>
+                  <div key={col} className="p-3 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">{idx + 1}. {HERO_COLUMNS_LABELS[col] || col}</span>
                     <div className="flex items-center gap-1">
                       <button
-                        onClick={() => moveHeroColumnUp(idx)}
+                        type="button"
                         disabled={idx === 0}
-                        className={`p-1.5 rounded-lg ${
-                          idx === 0 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
-                        }`}
-                        title="Move Left / Earlier"
+                        onClick={() => {
+                          const next = moveItem(heroColumnsOrder, idx, -1);
+                          if (next) reorderAndSave('heroColumnsOrder', next, `Moved ${col} left`);
+                        }}
+                        className={`p-1.5 rounded-lg ${idx === 0 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'}`}
                       >
                         <MoveUp className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => moveHeroColumnDown(idx)}
+                        type="button"
                         disabled={idx === heroColumnsOrder.length - 1}
-                        className={`p-1.5 rounded-lg ${
-                          idx === heroColumnsOrder.length - 1 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
-                        }`}
-                        title="Move Right / Later"
+                        onClick={() => {
+                          const next = moveItem(heroColumnsOrder, idx, 1);
+                          if (next) reorderAndSave('heroColumnsOrder', next, `Moved ${col} right`);
+                        }}
+                        className={`p-1.5 rounded-lg ${idx === heroColumnsOrder.length - 1 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'}`}
                       >
                         <MoveDown className="w-4 h-4" />
                       </button>
@@ -1479,55 +1442,83 @@ export const LiveVisualEditor: React.FC = () => {
               </div>
             )}
 
-            {/* Tab 3: Page Sections Reordering */}
             {reorderTab === 'sections' && (
               <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
                 {sectionOrder.map((sec, idx) => (
-                  <div
-                    key={sec}
-                    className="p-3 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-full bg-slate-800 text-slate-400 text-xs font-mono font-bold flex items-center justify-center">
-                        {idx + 1}
-                      </span>
-                      <span className="text-xs font-bold text-white">
-                        {SECTION_LABELS[sec] || `${sec.replace(/[-_]/g, ' ')} Section`}
-                      </span>
-                    </div>
+                  <div key={sec} className="p-3 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">{idx + 1}. {SECTION_LABELS[sec] || sec}</span>
                     <div className="flex items-center gap-1">
                       <button
-                        onClick={() => moveSectionUp(idx)}
+                        type="button"
                         disabled={idx === 0}
-                        className={`p-1.5 rounded-lg ${
-                          idx === 0 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
-                        }`}
-                        title="Move Up"
+                        onClick={() => {
+                          const next = moveItem(sectionOrder, idx, -1);
+                          if (next) reorderAndSave('sectionOrder', next, `Moved ${sec} up`);
+                        }}
+                        className={`p-1.5 rounded-lg ${idx === 0 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'}`}
                       >
                         <MoveUp className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => moveSectionDown(idx)}
+                        type="button"
                         disabled={idx === sectionOrder.length - 1}
-                        className={`p-1.5 rounded-lg ${
-                          idx === sectionOrder.length - 1 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
-                        }`}
-                        title="Move Down"
+                        onClick={() => {
+                          const next = moveItem(sectionOrder, idx, 1);
+                          if (next) reorderAndSave('sectionOrder', next, `Moved ${sec} down`);
+                        }}
+                        className={`p-1.5 rounded-lg ${idx === sectionOrder.length - 1 ? 'text-slate-700' : 'text-slate-300 hover:bg-slate-800 cursor-pointer'}`}
                       >
                         <MoveDown className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {reorderTab === 'overrides' && (
+              <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
+                {overrideEntries.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-6">No custom component overrides saved yet.</p>
+                ) : (
+                  <>
+                    <div className="flex justify-end pb-1">
+                      <button
+                        type="button"
+                        onClick={handleClearAllOverrides}
+                        className="text-xs font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Reset All Customized Components</span>
+                      </button>
+                    </div>
+                    {overrideEntries.map(([key, ov]) => (
+                      <div key={key} className="p-3 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">
+                            {ov.value ? `"${ov.value.slice(0, 45)}"` : ov.selector}
+                          </p>
+                          <p className="text-[10px] text-slate-400 font-mono truncate">{ov.selector}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleResetSingleOverride(key, ov.selector)}
+                          className="p-1.5 rounded-lg bg-rose-950/70 text-rose-300 hover:bg-rose-900 shrink-0 cursor-pointer"
+                          title="Reset to default"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
             )}
 
             <div className="flex justify-end pt-2">
               <button
-                onClick={() => {
-                  setIsReorderModalOpen(false);
-                  showToast('Reordering saved live!', 'success');
-                }}
+                type="button"
+                onClick={() => setIsReorderModalOpen(false)}
                 className="px-6 py-2.5 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-white text-xs font-black uppercase tracking-wider shadow-md cursor-pointer"
               >
                 Done
@@ -1539,4 +1530,3 @@ export const LiveVisualEditor: React.FC = () => {
     </>
   );
 };
-

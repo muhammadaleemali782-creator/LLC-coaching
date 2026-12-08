@@ -236,6 +236,7 @@ export interface VisualOverrideItem {
   originalValue?: string;
   value?: string;
   backgroundColor?: string;
+  backgroundImage?: string;
   textColor?: string;
   linkUrl?: string;
 }

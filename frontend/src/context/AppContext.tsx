@@ -136,7 +136,8 @@ export interface AppContextType {
 
   // Social & Settings Actions
   updateSocialLink: (id: string, body: Partial<SocialLink>) => Promise<void>;
-  updateWebsiteSettings: (settings: Partial<WebsiteSettings>) => Promise<void>;
+  updateWebsiteSettings: (settings: Partial<WebsiteSettings>) => Promise<boolean>;
+  isVisualSettingsSyncing: boolean;
   toggleUserStatus: (id: string) => Promise<void>;
   deleteStudent: (id: string) => Promise<boolean>;
   adminResetPassword: (id: string, tempPassword?: string) => Promise<{ success: boolean; tempPassword: string; message: string; user?: any } | null>;
@@ -546,6 +547,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return true;
     }
   });
+  // Tracks first-load/save settings hydration so customized Visual Editor components show a smooth skeleton until synced
+  const [isVisualSettingsSyncing, setIsVisualSettingsSyncing] = useState<boolean>(() => {
+    try {
+      const savedOverrides = localStorage.getItem('lcc_visual_overrides');
+      return Boolean(savedOverrides && savedOverrides !== '{}');
+    } catch {
+      return false;
+    }
+  });
   const [isAdminDataLoading, setIsAdminDataLoading] = useState<boolean>(() => {
     try {
       const hasAuth = Boolean(localStorage.getItem('lcc_admin_token'));
@@ -720,14 +730,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setIfChanged(setSocialLinks, 'lcc_social_links', socsRes.value.data);
         }
         if (setsRes.status === 'fulfilled' && setsRes.value?.data) {
-          const cloudSets = setsRes.value.data;
+          const { _id, __v, ...cloudSets } = setsRes.value.data;
           setWebsiteSettings(prev => {
             const localOverrides = loadSaved<Record<string, any>>('lcc_visual_overrides', {});
-            const allOverrides = {
-              ...(localOverrides || {}),
-              ...(prev.visualOverrides || {}),
-              ...(cloudSets.visualOverrides || {})
-            };
+            const allOverrides = (cloudSets.visualOverrides && typeof cloudSets.visualOverrides === 'object')
+              ? cloudSets.visualOverrides
+              : (prev.visualOverrides || localOverrides || {});
             const directorOverride = allOverrides['div#hero-leadership-box > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > img:nth-of-type(1)']?.value
               || allOverrides['section#about-section > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > img:nth-of-type(1)']?.value;
             const resolvedDirectorPhoto = resolveAssetUrl(cloudSets.directorPhotoUrl || directorOverride || prev.directorPhotoUrl || './assets/founder.png');
@@ -795,6 +803,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (gen === syncGenRef.current) {
           setIsInitialSyncLoading(false);
           setIsAdminDataLoading(false);
+          setIsVisualSettingsSyncing(false);
         }
       }
     };
@@ -1619,9 +1628,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Social link saved permanently!', 'success');
   };
 
-  const updateWebsiteSettings = async (settings: Partial<WebsiteSettings>) => {
+  const updateWebsiteSettings = async (settings: Partial<WebsiteSettings>): Promise<boolean> => {
+    // Strip immutable MongoDB fields before sending PUT /api/settings
+    const { _id, __v, ...cleanSettings } = settings as any;
+    setIsVisualSettingsSyncing(true);
     try {
-      const res = await api.settings.update(settings);
+      const res = await api.settings.update(cleanSettings);
       if (res && res.data) {
         setWebsiteSettings(prev => {
           const merged = { ...prev, ...res.data };
@@ -1632,20 +1644,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return merged;
         });
         showToast('Website settings saved permanently to cloud database!', 'success');
-        return;
+        setIsVisualSettingsSyncing(false);
+        return true;
       }
+      setIsVisualSettingsSyncing(false);
+      return false;
     } catch (e: any) {
       console.warn('Settings cloud sync note:', e.message);
-    }
-    setWebsiteSettings(prev => {
-      const updated = { ...prev, ...settings };
-      saveItem('lcc_website_settings', updated);
-      if (updated.visualOverrides) {
-        saveItem('lcc_visual_overrides', updated.visualOverrides);
+      setIsVisualSettingsSyncing(false);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setWebsiteSettings(prev => {
+          const updated = { ...prev, ...cleanSettings };
+          saveItem('lcc_website_settings', updated);
+          if (updated.visualOverrides) {
+            saveItem('lcc_visual_overrides', updated.visualOverrides);
+          }
+          return updated;
+        });
+        showToast('Saved locally while offline.', 'info');
+        return true;
       }
-      return updated;
-    });
-    showToast('Website settings saved permanently!', 'success');
+      showToast(e?.message || 'Cloud save failed. Please retry.', 'error');
+      return false;
+    }
   };
 
   const toggleUserStatus = async (id: string) => {
@@ -2404,6 +2425,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         removeToast,
         isInitialSyncLoading,
         isAdminDataLoading,
+        isVisualSettingsSyncing,
         currentStaff,
         staffList,
         staffAttendance,

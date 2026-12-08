@@ -17,16 +17,26 @@ export const getSettings = async (req, res) => {
 
 export const updateSettings = async (req, res) => {
   try {
+    // Strip immutable Mongoose metadata (_id, __v) so $set never fails with immutable _id errors
+    const { _id, __v, createdAt, updatedAt, ...safeFields } = req.body || {};
+
+    if (process.env.VERCEL && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Cloud database connecting, please retry saving visual changes in a moment.'
+      });
+    }
+
     if (mongoose.connection.readyState === 1) {
       const settings = await SettingModel.findOneAndUpdate(
         {},
-        { $set: req.body },
+        { $set: safeFields },
         { new: true, upsert: true, setDefaultsOnInsert: true }
       );
       return res.json({ success: true, message: 'Website branding & settings updated successfully in Cloud MongoDB!', data: settings });
     }
     const db = getDB();
-    db.settings = { ...db.settings, ...req.body };
+    db.settings = { ...db.settings, ...safeFields };
     saveDB(db);
 
     res.json({ success: true, message: 'Website branding & settings updated successfully!', data: db.settings });

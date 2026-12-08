@@ -88,8 +88,11 @@ const MainContent: React.FC = () => {
     theme,
     websiteSettings,
     notices,
+    galleryItems,
+    videos,
     navigateTo,
     isInitialSyncLoading,
+    isVisualSettingsSyncing,
     currentStudent,
     currentStaff,
     setIsStudentAuthModalOpen,
@@ -166,17 +169,27 @@ const MainContent: React.FC = () => {
     }
   }, [setIsStudentAuthModalOpen]);
 
-  // Apply visual overrides when settings load or view changes (no continuous body observation)
-  React.useEffect(() => {
+  // Synchronously apply Visual Editor overrides before paint & smoothly hydrate with skeleton during reload/save
+  React.useLayoutEffect(() => {
     const overrides = websiteSettings?.visualOverrides;
     if (!overrides || Object.keys(overrides).length === 0) return;
 
+    applyVisualOverrides(overrides, { hydrating: isVisualSettingsSyncing });
     const timer = setTimeout(() => {
-      applyVisualOverrides(overrides);
+      applyVisualOverrides(overrides, { hydrating: isVisualSettingsSyncing });
     }, 60);
 
     return () => clearTimeout(timer);
-  }, [websiteSettings?.visualOverrides, activeView]);
+  }, [
+    websiteSettings?.visualOverrides,
+    activeView,
+    courses,
+    notices,
+    galleryItems,
+    videos,
+    isInitialSyncLoading,
+    isVisualSettingsSyncing
+  ]);
 
   const [isMobileScreen, setIsMobileScreen] = React.useState(() => {
     return typeof window !== 'undefined' ? window.innerWidth < 1024 : false;
