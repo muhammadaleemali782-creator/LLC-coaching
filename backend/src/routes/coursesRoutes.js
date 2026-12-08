@@ -21,7 +21,8 @@ router.get('/', async (req, res) => {
 
 router.post('/', requireAdmin, async (req, res) => {
   try {
-    const newCourse = { id: `c-${Date.now()}`, ...req.body };
+    const { _id, __v, ...rest } = req.body || {};
+    const newCourse = { id: rest.id || `c-${Date.now()}`, ...rest };
     if (mongoose.connection.readyState === 1) {
       const created = await CourseModel.create(newCourse);
       return res.status(201).json({ success: true, message: 'Course created successfully', data: created });
@@ -39,16 +40,22 @@ router.post('/', requireAdmin, async (req, res) => {
 router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
+    const { _id, __v, ...updates } = req.body || {};
     if (mongoose.connection.readyState === 1) {
-      const updated = await CourseModel.findOneAndUpdate({ id }, req.body, { new: true, upsert: true, setDefaultsOnInsert: true });
+      const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      const updated = await CourseModel.findOneAndUpdate(
+        filter,
+        { $set: updates },
+        { new: true, upsert: true, setDefaultsOnInsert: true }
+      );
       if (updated) {
         return res.json({ success: true, message: 'Course updated successfully', data: updated });
       }
     }
     const db = getDB();
-    const idx = (db.courses || []).findIndex(c => c.id === id);
+    const idx = (db.courses || []).findIndex(c => c.id === id || c._id === id);
     if (idx !== -1) {
-      db.courses[idx] = { ...db.courses[idx], ...req.body };
+      db.courses[idx] = { ...db.courses[idx], ...updates };
       saveDB(db);
       return res.json({ success: true, message: 'Course updated successfully', data: db.courses[idx] });
     }
@@ -62,11 +69,12 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     if (mongoose.connection.readyState === 1) {
-      await CourseModel.deleteOne({ id });
+      const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      await CourseModel.deleteOne(filter);
       return res.json({ success: true, message: 'Course deleted successfully' });
     }
     const db = getDB();
-    db.courses = (db.courses || []).filter(c => c.id !== id);
+    db.courses = (db.courses || []).filter(c => c.id !== id && c._id !== id);
     saveDB(db);
     res.json({ success: true, message: 'Course deleted successfully' });
   } catch (err) {

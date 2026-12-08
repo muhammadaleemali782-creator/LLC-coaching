@@ -7,6 +7,7 @@ import {
   markAttendance,
   getAdmissions,
   createAdmission,
+  deleteAdmission,
   getDashboardStats,
   getTeacherTasks,
   createTeacherTask,
@@ -41,6 +42,7 @@ router.post('/attendance', requireStaffOrAdmin, markAttendance);
 // Student Branch Admissions & Visits
 router.get('/admissions', requireStaffOrAdmin, getAdmissions);
 router.post('/admissions', requireStaffOrAdmin, createAdmission);
+router.delete('/admissions/:id', requireAdmin, deleteAdmission);
 
 // Consolidated Dashboard & Stats for Admin and Branch Analytics
 router.get('/stats', requireStaffOrAdmin, getDashboardStats);

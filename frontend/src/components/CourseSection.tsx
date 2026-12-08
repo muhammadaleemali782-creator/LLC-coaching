@@ -23,7 +23,7 @@ export const CourseSection: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
 
-  const categories: { id: string; label: string; icon: string }[] = [
+  const presetCategories: { id: string; label: string; icon: string }[] = [
     { id: 'all', label: 'All Courses', icon: '✨' },
     { id: 'primary', label: 'Class 1–5', icon: '🎒' },
     { id: 'middle', label: 'Class 6–8', icon: '📖' },
@@ -32,6 +32,19 @@ export const CourseSection: React.FC = () => {
     { id: 'computer', label: 'Computer DCA', icon: '💻' },
     { id: 'spoken', label: 'Spoken English', icon: '🗣️' }
   ];
+
+  const categories = React.useMemo(() => {
+    const knownIds = new Set(presetCategories.map(c => c.id.toLowerCase()));
+    const dynamicExtras: { id: string; label: string; icon: string }[] = [];
+    (courses || []).forEach(c => {
+      const cat = (c?.category || '').trim();
+      if (cat && !knownIds.has(cat.toLowerCase())) {
+        knownIds.add(cat.toLowerCase());
+        dynamicExtras.push({ id: cat, label: cat, icon: '🎓' });
+      }
+    });
+    return [...presetCategories, ...dynamicExtras];
+  }, [courses]);
 
   const enrichedCourses = courses.map(c => {
     if (!c.image) {

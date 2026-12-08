@@ -1,6 +1,6 @@
 export type ColorTheme = 'cobalt' | 'emerald' | 'purple' | 'sunset' | 'midnight';
 
-export type CourseCategory = 'primary' | 'middle' | 'secondary' | 'senior' | 'computer' | 'spoken' | 'competitive';
+export type CourseCategory = string;
 
 export interface Course {
   id: string;
@@ -25,7 +25,7 @@ export interface Course {
   privatePlaylistUrl?: string;
 }
 
-export type MaterialCategory = 'pdf_notes' | 'formulas' | 'cheat_sheets' | 'worksheets' | 'homework' | 'practice_sets' | 'pyq' | 'important_questions';
+export type MaterialCategory = string;
 
 export interface StudyMaterial {
   id: string;
@@ -88,6 +88,7 @@ export interface VideoLecture {
   views: string;
   subject: string;
   targetClass: string;
+  playlistName?: string;
   instructor: string;
   isPublished?: boolean;
   isFeatured?: boolean;

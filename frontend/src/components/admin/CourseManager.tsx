@@ -4,6 +4,17 @@ import { Course, CourseCategory } from '../../types';
 import { Plus, Edit3, Trash2, GraduationCap, CheckCircle2, Save, X, Star, MessageSquare, CreditCard, Loader2 } from 'lucide-react';
 import { Youtube } from '../SocialIcons';
 import { ImageUploaderInput } from '../common/ImageUploaderInput';
+import { CategoryField } from '../common/CategoryField';
+
+const COURSE_CATEGORY_PRESETS = [
+  { value: 'primary', label: 'Class 1–5 (Primary)' },
+  { value: 'middle', label: 'Class 6–8 (Middle)' },
+  { value: 'secondary', label: 'Class 9–10 (Secondary)' },
+  { value: 'senior', label: 'Class 11–12 (Senior)' },
+  { value: 'computer', label: 'Computer DCA / Tally' },
+  { value: 'spoken', label: 'Spoken English' },
+  { value: 'competitive', label: 'Competitive Exams' }
+];
 
 export const CourseManager: React.FC = () => {
   const { courses, addCourse, updateCourse, deleteCourse, showToast, websiteSettings } = useApp();
@@ -108,30 +119,37 @@ export const CourseManager: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1">Category</label>
-              <select
-                value={newCourse.category}
-                onChange={e => setNewCourse({ ...newCourse, category: e.target.value as CourseCategory })}
-                className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
-              >
-                <option value="primary">Class 1–5 (Primary)</option>
-                <option value="middle">Class 6–8 (Middle)</option>
-                <option value="secondary">Class 9–10 (Secondary)</option>
-                <option value="senior">Class 11–12 (Senior)</option>
-                <option value="computer">Computer DCA / Tally</option>
-                <option value="spoken">Spoken English</option>
-              </select>
+            <div className="sm:col-span-2">
+              <CategoryField
+                label="Category (Select or Type New Custom Category)"
+                required
+                value={newCourse.category || ''}
+                onChange={val => setNewCourse({ ...newCourse, category: val as CourseCategory })}
+                options={[
+                  ...COURSE_CATEGORY_PRESETS,
+                  ...courses.map(c => c.category).filter(Boolean)
+                ]}
+                placeholder="Select or type custom category (e.g. NEET Foundation)..."
+              />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1">Target Class *</label>
-              <input
-                type="text"
-                placeholder="e.g. Class 10"
-                value={newCourse.targetClass}
-                onChange={e => setNewCourse({ ...newCourse, targetClass: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
+              <CategoryField
+                label="Target Class *"
+                required
+                value={newCourse.targetClass || ''}
+                onChange={val => setNewCourse({ ...newCourse, targetClass: val })}
+                options={[
+                  'Class 1–5',
+                  'Class 6–8',
+                  'Class 9–10',
+                  'Class 11–12',
+                  'Computer DCA / ADCA',
+                  'Spoken English',
+                  ...courses.map(c => c.targetClass).filter(Boolean)
+                ]}
+                placeholder="e.g. Class 10 or Custom..."
+                showChips={false}
               />
             </div>
 
@@ -326,6 +344,36 @@ export const CourseManager: React.FC = () => {
                   value={editingCourse.title}
                   onChange={e => setEditingCourse({ ...editingCourse, title: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <CategoryField
+                  label="Category (Select or Type Custom)"
+                  value={editingCourse.category || ''}
+                  onChange={val => setEditingCourse({ ...editingCourse, category: val })}
+                  options={[
+                    ...COURSE_CATEGORY_PRESETS,
+                    ...courses.map(c => c.category).filter(Boolean)
+                  ]}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <CategoryField
+                  label="Target Class / Batch Level"
+                  value={editingCourse.targetClass || ''}
+                  onChange={val => setEditingCourse({ ...editingCourse, targetClass: val })}
+                  options={[
+                    'Class 1–5',
+                    'Class 6–8',
+                    'Class 9–10',
+                    'Class 11–12',
+                    'Computer DCA / ADCA',
+                    'Spoken English',
+                    ...courses.map(c => c.targetClass).filter(Boolean)
+                  ]}
+                  showChips={false}
                 />
               </div>
 

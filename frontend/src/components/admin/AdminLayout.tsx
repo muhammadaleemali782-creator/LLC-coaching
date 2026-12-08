@@ -234,7 +234,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ activeTab, setActiveTa
       </aside>
 
       {/* Main Content Viewport */}
-      <main className="flex-1 p-4 sm:p-8 lg:p-10 overflow-y-auto pb-36 md:pb-16 max-w-7xl mx-auto w-full space-y-4">
+      <main className="flex-1 min-w-0 p-4 sm:p-8 lg:p-10 overflow-y-auto overflow-x-hidden pb-36 md:pb-16 max-w-7xl mx-auto w-full space-y-4">
         
         {/* Universal Back Navigation Bar */}
         {(!isStandalone || activeTab !== 'overview') && (

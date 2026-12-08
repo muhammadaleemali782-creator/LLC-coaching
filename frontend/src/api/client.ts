@@ -228,6 +228,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(item)
     }),
+    update: (id: string, item: any) => request<{ success: boolean; message: string; data: any }>(`/syllabus/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(item)
+    }),
     delete: (id: string) => request<{ success: boolean; message: string }>(`/syllabus/${id}`, {
       method: 'DELETE'
     })
@@ -406,6 +410,10 @@ export const api = {
       request<{ success: boolean; message: string; data: any }>('/staff/admissions', {
         method: 'POST',
         body: JSON.stringify(body)
+      }),
+    deleteAdmission: (id: string) =>
+      request<{ success: boolean; message: string }>(`/staff/admissions/${id}`, {
+        method: 'DELETE'
       }),
     getStats: () => request<{ success: boolean; branches: string[]; summary: any; branchStats: any[]; teacherStats: any[]; leaveReasons: any[] }>('/staff/stats'),
     resetPassword: (body: { staffId: string; newPassword: string }) =>

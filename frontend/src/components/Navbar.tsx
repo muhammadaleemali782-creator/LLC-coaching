@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { NoticeTicker } from './NoticeTicker';
 import defaultLogo from '../assets/logo.jpg';
+import { isNativeAndroidApp } from '../utils/platform';
 
 export const Navbar: React.FC = () => {
   const {
@@ -343,9 +344,15 @@ export const Navbar: React.FC = () => {
       'notice-ticker': <NoticeTicker key="notice-ticker" />
     };
 
+    const isNativeApp = isNativeAndroidApp();
+
     return (
       <>
-        {headerOrder.map(partKey => headerPartsMap[partKey] || null)}
+        <div className={isNativeApp ? 'hidden lg:block' : 'block'}>
+          {headerOrder.map(partKey => headerPartsMap[partKey] || null)}
+        </div>
+        {isNativeApp && (
+          <>
       {/* Physics Wallah (PW) App-Style Mobile Header */}
       <div className="xl:hidden bg-gradient-to-r from-[#0052CC] via-[#0066FF] to-[#0A2540] text-white px-3.5 py-2.5 flex items-center justify-between shadow-md sticky top-0 z-40 transition-colors">
         <div className="flex items-center gap-2.5">
@@ -513,6 +520,8 @@ export const Navbar: React.FC = () => {
           </span>
         </button>
       </div>
+          </>
+        )}
     </>
   );
 };

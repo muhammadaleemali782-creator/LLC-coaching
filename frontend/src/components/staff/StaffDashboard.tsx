@@ -301,6 +301,18 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
     r => currentStaff && (r.teacherId === currentStaff.id || r.branch === currentStaff.branch)
   );
 
+  // My cumulative attendance counts & history
+  const myAttendanceHistory = staffAttendance
+    .filter(a => currentStaff && (
+      a.staffId === currentStaff.id ||
+      a.staffId === (currentStaff as any)._id ||
+      (currentStaff.email && a.staffEmail?.toLowerCase() === currentStaff.email.toLowerCase())
+    ))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const myPresentDays = myAttendanceHistory.filter(a => a.status === 'Present').length;
+  const myLeaveDays = myAttendanceHistory.filter(a => a.status === 'On Leave').length;
+  const myAbsentDays = myAttendanceHistory.filter(a => a.status === 'Absent').length;
+
   // IF NOT LOGGED IN: Render Staff Login Portal
   if (!currentStaff) {
     return (
@@ -457,7 +469,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
           </div>
 
           {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-800">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-800">
+            <div className="bg-slate-950/60 p-4 rounded-2xl border border-emerald-800/50">
+              <p className="text-xs text-slate-400 font-medium">My Present Days</p>
+              <p className="text-2xl font-black text-emerald-400 mt-1">{myPresentDays} Days</p>
+            </div>
             <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800/60">
               <p className="text-xs text-slate-400 font-medium">Enrolled Students</p>
               <p className="text-2xl font-black text-emerald-400 mt-1">{myEnrolledCount}</p>
@@ -470,7 +486,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
               <p className="text-xs text-slate-400 font-medium">Assigned Tasks</p>
               <p className="text-2xl font-black text-primary-400 mt-1">{myTasks.length}</p>
             </div>
-            <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800/60">
+            <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800/60 col-span-2 sm:col-span-1">
               <p className="text-xs text-slate-400 font-medium">Completed Reports</p>
               <p className="text-2xl font-black text-indigo-400 mt-1">
                 {myTasks.filter(t => t.status === 'Completed').length} / {myTasks.length}
@@ -718,12 +734,54 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
               </form>
             </div>
 
-            {/* Attendance Guidelines Card */}
+            {/* Attendance Summary, History & Guidelines Cards */}
             <div className="space-y-6">
+              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-emerald-400" />
+                  <span>My Total Attendance Count</span>
+                </h3>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="bg-emerald-950/50 border border-emerald-800/60 rounded-2xl p-2.5">
+                    <p className="text-[10px] font-bold text-emerald-300 uppercase">Present</p>
+                    <p className="text-xl font-black text-emerald-400">{myPresentDays}</p>
+                  </div>
+                  <div className="bg-amber-950/50 border border-amber-800/60 rounded-2xl p-2.5">
+                    <p className="text-[10px] font-bold text-amber-300 uppercase">Leave</p>
+                    <p className="text-xl font-black text-amber-400">{myLeaveDays}</p>
+                  </div>
+                  <div className="bg-rose-950/50 border border-rose-800/60 rounded-2xl p-2.5">
+                    <p className="text-[10px] font-bold text-rose-300 uppercase">Absent</p>
+                    <p className="text-xl font-black text-rose-400">{myAbsentDays}</p>
+                  </div>
+                </div>
+
+                {myAttendanceHistory.length > 0 ? (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1 pt-2 border-t border-slate-800">
+                    {myAttendanceHistory.slice(0, 15).map(rec => (
+                      <div key={rec.id} className="flex items-center justify-between text-xs bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800/70">
+                        <span className="font-mono text-slate-300">{rec.date}</span>
+                        <span className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${
+                          rec.status === 'Present'
+                            ? 'bg-emerald-950 text-emerald-400'
+                            : rec.status === 'On Leave'
+                            ? 'bg-amber-950 text-amber-400'
+                            : 'bg-rose-950 text-rose-400'
+                        }`}>
+                          {rec.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 text-center py-2">No past attendance dates logged yet.</p>
+                )}
+              </div>
+
               <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
                 <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
                   <Clock className="w-4 h-4 text-primary-400" />
-                  Faculty Policy & Guidelines
+                  Faculty Policy &amp; Guidelines
                 </h3>
                 <ul className="text-xs text-slate-400 space-y-2.5">
                   <li className="flex items-start gap-2">

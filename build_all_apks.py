@@ -44,8 +44,8 @@ APPS = [
         "id": "student",
         "package": "com.lcccoaching.student",
         "app_name": "LCC Student App",
-        "url": "file:///android_asset/www/index.html?mode=student",
-        "remote_fallback": "https://lccedu.vercel.app/?mode=student",
+        "url": "https://lccedu.vercel.app/?mode=student&nativeApp=1",
+        "remote_fallback": "file:///android_asset/www/index.html?mode=student&nativeApp=1",
         "status_color": "#0052CC",
         "apk_filename": "LCC-Student-v1.0.apk"
     },
@@ -53,8 +53,8 @@ APPS = [
         "id": "staff",
         "package": "com.lcccoaching.staff",
         "app_name": "LCC Staff Portal",
-        "url": "file:///android_asset/www/index.html?mode=staff",
-        "remote_fallback": "https://lccedu.vercel.app/?mode=staff",
+        "url": "https://lccedu.vercel.app/?mode=staff&nativeApp=1",
+        "remote_fallback": "file:///android_asset/www/index.html?mode=staff&nativeApp=1",
         "status_color": "#0F172A",
         "apk_filename": "LCC-Staff-v1.0.apk"
     },
@@ -62,8 +62,8 @@ APPS = [
         "id": "admin",
         "package": "com.lcccoaching.admin",
         "app_name": "LCC Admin Portal",
-        "url": "file:///android_asset/www/index.html?mode=admin",
-        "remote_fallback": "https://lccedu.vercel.app/?mode=admin",
+        "url": "https://lccedu.vercel.app/?mode=admin&nativeApp=1",
+        "remote_fallback": "file:///android_asset/www/index.html?mode=admin&nativeApp=1",
         "status_color": "#020617",
         "apk_filename": "LCC-Admin-v1.0.apk"
     }
@@ -93,8 +93,8 @@ def build_app(app_cfg):
         f.write(f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="{pkg}"
-    android:versionCode="5"
-    android:versionName="2.2.0">
+    android:versionCode="6"
+    android:versionName="2.3.0">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -145,8 +145,13 @@ def build_app(app_cfg):
 
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -173,8 +178,31 @@ public class MainActivity extends Activity {{
     private WebView webView;
     private ProgressBar progressBar;
     private LinearLayout errorLayout;
-    private static final String APP_URL = "{app_url}";
-    private static final String REMOTE_FALLBACK_URL = "{remote_fallback}";
+    private boolean loadedOfflineFallback = false;
+    private static final String LIVE_APP_URL = "{app_url}";
+    private static final String OFFLINE_FALLBACK_URL = "{remote_fallback}";
+
+    private boolean isNetworkAvailable() {{
+        try {{
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
+                Network net = cm.getActiveNetwork();
+                if (net == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                return caps != null && (
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                );
+            }} else {{
+                NetworkInfo activeInfo = cm.getActiveNetworkInfo();
+                return activeInfo != null && activeInfo.isConnected();
+            }}
+        }} catch (Exception e) {{
+            return false;
+        }}
+    }}
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {{
@@ -231,6 +259,7 @@ public class MainActivity extends Activity {{
         s.setSupportZoom(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setRenderPriority(WebSettings.RenderPriority.HIGH);
+        s.setUserAgentString(s.getUserAgentString() + " LCCNativeApp/{app_id}");
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {{
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
@@ -285,7 +314,13 @@ public class MainActivity extends Activity {{
             public void onClick(View v) {{
                 errorLayout.setVisibility(View.GONE);
                 if (webView != null) {{
-                    webView.reload();
+                    if (isNetworkAvailable()) {{
+                        loadedOfflineFallback = false;
+                        webView.loadUrl(LIVE_APP_URL);
+                    }} else {{
+                        loadedOfflineFallback = true;
+                        webView.loadUrl(OFFLINE_FALLBACK_URL);
+                    }}
                 }}
             }}
         }});
@@ -350,8 +385,10 @@ public class MainActivity extends Activity {{
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {{
                 if (request != null && request.isForMainFrame()) {{
                     if (progressBar != null) progressBar.setVisibility(View.GONE);
-                    if (APP_URL.startsWith("file://")) {{
-                        view.loadUrl(REMOTE_FALLBACK_URL);
+                    String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                    if (!loadedOfflineFallback && !failingUrl.startsWith("file://")) {{
+                        loadedOfflineFallback = true;
+                        view.loadUrl(OFFLINE_FALLBACK_URL);
                     }} else {{
                         errorLayout.setVisibility(View.VISIBLE);
                     }}
@@ -382,8 +419,12 @@ public class MainActivity extends Activity {{
 
         if (savedInstanceState != null) {{
             webView.restoreState(savedInstanceState);
+        }} else if (isNetworkAvailable()) {{
+            loadedOfflineFallback = false;
+            webView.loadUrl(LIVE_APP_URL);
         }} else {{
-            webView.loadUrl(APP_URL);
+            loadedOfflineFallback = true;
+            webView.loadUrl(OFFLINE_FALLBACK_URL);
         }}
     }}
 

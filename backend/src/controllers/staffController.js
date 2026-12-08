@@ -599,9 +599,8 @@ export const deleteStaff = async (req, res) => {
   const { id } = req.params;
   try {
     if (mongoose.connection.readyState === 1) {
-      const target = await UserModel.findOne({
-        $or: [{ id }, { _id: mongoose.isValidObjectId(id) ? id : null }]
-      });
+      const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      const target = await UserModel.findOne(filter);
       if (!target) return res.status(404).json({ success: false, message: 'Teacher account not found.' });
       if (target.role === 'admin') return res.status(400).json({ success: false, message: 'Cannot delete admin account.' });
       await UserModel.deleteOne({ _id: target._id });
@@ -854,6 +853,24 @@ export const deleteHoliday = async (req, res) => {
     db.holidays = (db.holidays || []).filter(h => h.id !== id && h._id !== id);
     saveDB(db);
     res.json({ success: true, message: 'Holiday removed from calendar.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const deleteAdmission = async (req, res) => {
+  const { id } = req.params;
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      const deleted = await BranchAdmissionModel.findOneAndDelete(filter);
+      if (!deleted) return res.status(404).json({ success: false, message: 'Student admission record not found.' });
+      return res.json({ success: true, message: 'Student admission record deleted permanently.' });
+    }
+    const db = getDB();
+    db.branchAdmissions = (db.branchAdmissions || []).filter(a => a.id !== id && a._id !== id);
+    saveDB(db);
+    res.json({ success: true, message: 'Student admission record deleted permanently.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

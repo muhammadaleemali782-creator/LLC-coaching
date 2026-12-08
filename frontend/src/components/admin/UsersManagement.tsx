@@ -388,7 +388,7 @@ export const UsersManagement: React.FC = () => {
                         type="button"
                         onClick={async () => {
                           if (window.confirm(`Permanently delete student "${user.name}" (${user.email})? This cannot be undone.`)) {
-                            await deleteStudent(user.id);
+                            await deleteStudent(user.id || (user as any)._id);
                           }
                         }}
                         className="px-2.5 py-1 rounded-xl text-[11px] font-bold border border-red-500/30 text-red-400 hover:bg-red-500/15 transition-colors flex items-center gap-1 cursor-pointer"

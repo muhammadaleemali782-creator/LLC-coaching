@@ -380,13 +380,18 @@ export const getUsers = async (req, res) => {
   res.json({ success: true, data: safeUsers });
 };
 
+const findUserByIdentifier = async (id) => {
+  const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+  return UserModel.findOne(filter);
+};
+
 // 8. Toggle User Active Status (Admin Only)
 export const toggleUserStatus = async (req, res) => {
   const { id } = req.params;
 
   try {
     if (mongoose.connection.readyState === 1) {
-      const user = await UserModel.findOne({ id });
+      const user = await findUserByIdentifier(id);
       if (!user) {
         return res.status(404).json({ success: false, message: 'User not found.' });
       }
@@ -398,13 +403,13 @@ export const toggleUserStatus = async (req, res) => {
       return res.json({
         success: true,
         message: `User status changed to ${user.isActive ? 'Active' : 'Inactive'}.`,
-        user: { id: user.id, isActive: user.isActive }
+        user: { id: user.id || String(user._id), isActive: user.isActive }
       });
     }
   } catch (err) {}
 
   const db = getDB();
-  const user = (db.users || []).find(u => u.id === id);
+  const user = (db.users || []).find(u => u.id === id || u._id === id);
 
   if (!user) {
     return res.status(404).json({ success: false, message: 'User not found.' });
@@ -420,7 +425,7 @@ export const toggleUserStatus = async (req, res) => {
   res.json({
     success: true,
     message: `User status changed to ${user.isActive ? 'Active' : 'Inactive'}.`,
-    user: { id: user.id, isActive: user.isActive }
+    user: { id: user.id || user._id, isActive: user.isActive }
   });
 };
 
@@ -429,19 +434,21 @@ export const deleteUser = async (req, res) => {
   const { id } = req.params;
   try {
     if (mongoose.connection.readyState === 1) {
-      const user = await UserModel.findOne({ id });
+      const user = await findUserByIdentifier(id);
       if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
       if (user.role === 'admin') return res.status(400).json({ success: false, message: 'Cannot delete admin account.' });
-      await UserModel.deleteOne({ id });
+      await UserModel.deleteOne({ _id: user._id });
       return res.json({ success: true, message: 'User deleted permanently.' });
     }
-  } catch (err) {}
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
 
   const db = getDB();
-  const user = (db.users || []).find(u => u.id === id);
+  const user = (db.users || []).find(u => u.id === id || u._id === id);
   if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
   if (user.role === 'admin') return res.status(400).json({ success: false, message: 'Cannot delete admin account.' });
-  db.users = (db.users || []).filter(u => u.id !== id);
+  db.users = (db.users || []).filter(u => u.id !== id && u._id !== id);
   saveDB(db);
   return res.json({ success: true, message: 'User deleted permanently.' });
 };
@@ -460,7 +467,7 @@ export const adminResetPassword = async (req, res) => {
 
   try {
     if (mongoose.connection.readyState === 1) {
-      const user = await UserModel.findOne({ id });
+      const user = await findUserByIdentifier(id);
       if (user) {
         user.passwordHash = hashed;
         user.mustChangePassword = true;
@@ -470,14 +477,14 @@ export const adminResetPassword = async (req, res) => {
           success: true,
           message: `Temporary password generated for ${user.name}`,
           tempPassword,
-          user: { id: user.id, name: user.name, email: user.email, phone: user.phone }
+          user: { id: user.id || String(user._id), name: user.name, email: user.email, phone: user.phone }
         });
       }
     }
   } catch (e) {}
 
   const db = getDB();
-  const user = (db.users || []).find(u => u.id === id);
+  const user = (db.users || []).find(u => u.id === id || u._id === id);
   if (!user) {
     return res.status(404).json({ success: false, message: 'Student account not found.' });
   }

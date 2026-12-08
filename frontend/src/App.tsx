@@ -44,6 +44,7 @@ import { MobileAppDrawer } from './components/mobile/MobileAppDrawer';
 import { StudentGoalModal } from './components/modals/StudentGoalModal';
 import { OfflineVaultModal } from './components/common/OfflineVaultModal';
 import { saveOfflineDoc } from './utils/offlineStorage';
+import { isNativeAndroidApp } from './utils/platform';
 
 const VIEW_HASH_MAP: Record<string, any> = {
   '#courses': 'courses',
@@ -152,11 +153,10 @@ const MainContent: React.FC = () => {
     };
   }, []);
 
-  // Only auto-open login wall inside packaged native Capacitor APK; mobile web visitors can access Smart Bot, Comments & Queries freely
+  // Only auto-open login wall inside packaged native Android APK; mobile web visitors browse the full website freely like a laptop
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const isNativeApp = Boolean((window as any).Capacitor?.isNativePlatform?.()) || window.location.protocol === 'file:';
-    if (isNativeApp && window.innerWidth < 1024) {
+    if (isNativeAndroidApp() && window.innerWidth < 1024) {
       const targetView = resolveViewFromLocation();
       if (targetView === 'staff-portal' || targetView === 'admin-panel') return;
       const hasStudent = localStorage.getItem('lcc_student_session');
@@ -230,17 +230,18 @@ const MainContent: React.FC = () => {
     ? websiteSettings.sectionOrder
     : DEFAULT_SECTION_ORDER;
 
+  const isNativeApp = isNativeAndroidApp();
+  const showNativeAppShell = isNativeApp && isMobileScreen;
+
   return (
     <div className={`min-h-screen flex flex-col justify-between transition-colors duration-200 ${
       theme === 'dark' ? 'bg-slate-950 text-slate-100 dark' : 'bg-white text-slate-900'
     }`}>
       <div>
-        <div className="hidden lg:block">
-          <Navbar />
-        </div>
+        <Navbar />
 
-        <main className={activeView !== 'admin-panel' ? 'pb-0 lg:pb-16' : ''}>
-          {isMobileScreen && activeView !== 'home' && activeView !== 'admin-panel' && (
+        <main className={activeView !== 'admin-panel' ? (showNativeAppShell ? 'pb-20' : 'pb-6 lg:pb-16') : ''}>
+          {showNativeAppShell && activeView !== 'home' && activeView !== 'admin-panel' && (
             <div className="sticky top-0 z-40 lg:hidden bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2.5 flex items-center justify-between shadow-xs">
               <button
                 type="button"
@@ -258,8 +259,8 @@ const MainContent: React.FC = () => {
 
           {activeView === 'home' && (
             <>
-              {/* Mobile View: Dedicated Physics Wallah Mobile App Experience */}
-              {isMobileScreen ? (
+              {/* Native Android APK Shell shows PW-style App Screen & Sign-In Gate; Mobile & Desktop Browsers load full website directly */}
+              {showNativeAppShell ? (
                 <div className="w-full max-w-full overflow-x-hidden">
                   {!isAuthenticated ? (
                     <div className="min-h-[82vh] flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#F0F7FF] to-white">
@@ -310,8 +311,8 @@ const MainContent: React.FC = () => {
                   )}
                 </div>
               ) : (
-                /* Desktop View: Grand Educational Institute Web Experience */
-                <div className="w-full">
+                /* Website View (Responsive across Mobile & Laptop): Grand Educational Institute Web Experience */
+                <div className="w-full overflow-x-hidden">
                   {currentSectionOrder.map(secKey => sectionMap[secKey] || null)}
                 </div>
               )}
@@ -455,10 +456,8 @@ const MainContent: React.FC = () => {
         </main>
       </div>
 
-      {activeView !== 'admin-panel' && (
-        <div className="hidden lg:block">
-          <Footer />
-        </div>
+      {activeView !== 'admin-panel' && !showNativeAppShell && (
+        <Footer />
       )}
 
       {/* Global Modals */}

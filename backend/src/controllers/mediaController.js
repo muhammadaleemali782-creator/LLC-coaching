@@ -91,7 +91,8 @@ export const deletePDF = async (req, res) => {
 
   try {
     if (mongoose.connection.readyState === 1) {
-      await StudyMaterialModel.deleteOne({ id });
+      const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      await StudyMaterialModel.deleteOne(filter);
       return res.json({ success: true, message: 'Study PDF deleted successfully.' });
     }
   } catch (err) {}
@@ -187,6 +188,7 @@ export const createVideo = async (req, res) => {
     duration,
     subject,
     targetClass,
+    playlistName,
     instructor,
     thumbnail,
     isPublished = true,
@@ -227,6 +229,7 @@ export const createVideo = async (req, res) => {
     views: req.body.views || (finalVideoId === '65m6YcL0HjE' ? '150 views' : finalVideoId === 't1a9Kmd_cS8' ? '230 views' : '150+ views'),
     subject: subject || 'General Knowledge',
     targetClass: targetClass || 'All Students',
+    playlistName: typeof playlistName === 'string' ? playlistName.trim() : '',
     instructor: instructor || 'Aman Singh Gautam',
     isPublished: Boolean(isPublished),
     isFeatured: Boolean(isFeatured),
@@ -261,7 +264,10 @@ export const createVideo = async (req, res) => {
 
 export const updateVideo = async (req, res) => {
   const { id } = req.params;
-  const updates = { ...req.body };
+  const { _id, __v, ...updates } = req.body || {};
+  if (typeof updates.playlistName === 'string') {
+    updates.playlistName = updates.playlistName.trim();
+  }
 
   if (updates.videoUrl || updates.youtubeUrl) {
     const finalUrl = (updates.videoUrl || updates.youtubeUrl).trim();
@@ -338,7 +344,8 @@ export const deleteVideo = async (req, res) => {
 
   try {
     if (mongoose.connection.readyState === 1) {
-      await VideoModel.deleteOne({ id });
+      const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      await VideoModel.deleteOne(filter);
       return res.json({ success: true, message: 'YouTube video deleted successfully.' });
     }
   } catch (err) {}

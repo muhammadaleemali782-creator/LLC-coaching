@@ -68,15 +68,17 @@ router.delete('/:id', requireAdmin, async (req, res) => {
 router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
+    const { _id, __v, ...updates } = req.body || {};
     if (mongoose.connection.readyState === 1) {
-      const updated = await GalleryModel.findOneAndUpdate({ id }, { $set: req.body }, { new: true });
+      const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      const updated = await GalleryModel.findOneAndUpdate(filter, { $set: updates }, { new: true });
       return res.json({ success: true, message: 'Gallery item updated', data: updated });
     }
     const db = getDB();
     if (!db.gallery) db.gallery = [];
-    const index = db.gallery.findIndex(g => g.id === id);
+    const index = db.gallery.findIndex(g => g.id === id || g._id === id);
     if (index >= 0) {
-      db.gallery[index] = { ...db.gallery[index], ...req.body };
+      db.gallery[index] = { ...db.gallery[index], ...updates };
       saveDB(db);
       return res.json({ success: true, message: 'Gallery item updated', data: db.gallery[index] });
     }

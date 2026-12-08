@@ -24,16 +24,40 @@ export const StudyMaterialSection: React.FC = () => {
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const categories: { id: string; label: string; icon: React.FC<{ className?: string }> }[] = [
-    { id: 'all', label: 'All Resources', icon: Layers },
-    { id: 'pdf_notes', label: 'PDF Notes', icon: FileText },
-    { id: 'formulas', label: 'Formula Books', icon: FileCheck },
-    { id: 'cheat_sheets', label: 'Cheat Sheets', icon: BookOpen },
-    { id: 'worksheets', label: 'Worksheets', icon: HelpCircle },
-    { id: 'pyq', label: 'Past Papers', icon: Clock }
-  ];
+  const categories = React.useMemo(() => {
+    const presets: { id: string; label: string; icon: React.FC<{ className?: string }> }[] = [
+      { id: 'all', label: 'All Resources', icon: Layers },
+      { id: 'pdf_notes', label: 'PDF Notes', icon: FileText },
+      { id: 'formulas', label: 'Formula Books', icon: FileCheck },
+      { id: 'cheat_sheets', label: 'Cheat Sheets', icon: BookOpen },
+      { id: 'worksheets', label: 'Worksheets', icon: HelpCircle },
+      { id: 'pyq', label: 'Past Papers', icon: Clock }
+    ];
+    const seen = new Set(presets.map(p => p.id.toLowerCase()));
+    const extras: { id: string; label: string; icon: React.FC<{ className?: string }> }[] = [];
+    (studyMaterials || []).forEach(m => {
+      const cat = (m?.category || '').trim();
+      if (cat && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        extras.push({ id: cat, label: cat.replace(/_/g, ' '), icon: FileText });
+      }
+    });
+    return [...presets, ...extras];
+  }, [studyMaterials]);
 
-  const classFilters = ['all', 'Class 8', 'Class 9', 'Class 10', 'Class 12', 'Computer / DCA', 'English Speaking'];
+  const classFilters = React.useMemo(() => {
+    const base = ['all', 'Class 8', 'Class 9', 'Class 10', 'Class 12', 'Computer / DCA', 'English Speaking'];
+    const seen = new Set(base.map(c => c.toLowerCase()));
+    const extras: string[] = [];
+    (studyMaterials || []).forEach(m => {
+      const cls = (m?.targetClass || '').trim();
+      if (cls && !seen.has(cls.toLowerCase())) {
+        seen.add(cls.toLowerCase());
+        extras.push(cls);
+      }
+    });
+    return [...base, ...extras];
+  }, [studyMaterials]);
 
   const uniqueMaterials = React.useMemo(() => {
     const seenIds = new Set<string>();
@@ -137,6 +161,28 @@ export const StudyMaterialSection: React.FC = () => {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Category Filter Pills (Presets + Admin Custom Categories) */}
+        <div className="flex flex-wrap items-center gap-2">
+          {categories.map(cat => {
+            const Icon = cat.icon;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer border ${
+                  selectedCategory === cat.id
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-[#0066FF]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Skeleton Shimmer Loaders on Reload */}

@@ -11,14 +11,26 @@ export const GallerySection: React.FC = () => {
   const [activePhotoIndex, setActivePhotoIndex] = useState<number | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
-  const categories = [
-    { id: 'all', label: 'All Photos' },
-    { id: 'toppers', label: 'Toppers & Awards' },
-    { id: 'classroom', label: 'Smart Classrooms & Labs' },
-    { id: 'event', label: 'Events & Functions' },
-    { id: 'events', label: 'Events (Admin)' },
-    { id: 'students', label: 'Student Activities & Debates' }
-  ];
+  const categories = React.useMemo(() => {
+    const presets = [
+      { id: 'all', label: 'All Photos' },
+      { id: 'toppers', label: 'Toppers & Awards' },
+      { id: 'classroom', label: 'Smart Classrooms & Labs' },
+      { id: 'event', label: 'Events & Functions' },
+      { id: 'events', label: 'Events (Admin)' },
+      { id: 'students', label: 'Student Activities & Debates' }
+    ];
+    const seen = new Set(presets.map(p => p.id.toLowerCase()));
+    const extras: { id: string; label: string }[] = [];
+    (galleryItems || []).forEach(item => {
+      const cat = (item?.category || '').trim();
+      if (cat && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        extras.push({ id: cat, label: cat });
+      }
+    });
+    return [...presets, ...extras];
+  }, [galleryItems]);
 
   const filteredItems = selectedCategory === 'all'
     ? galleryItems.filter(item => item && (item.imageUrl || item.title))

@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { User, Mail, Lock, Phone, X, GraduationCap, ArrowRight, Loader2, KeyRound } from 'lucide-react';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 import defaultLogo from '../../assets/logo.jpg';
+import { isNativeAndroidApp } from '../../utils/platform';
 
 export const StudentAuthModal: React.FC = () => {
   const {
@@ -33,7 +34,7 @@ export const StudentAuthModal: React.FC = () => {
   const [confirmNewPass, setConfirmNewPass] = useState('');
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
-  const isNativeApp = typeof window !== 'undefined' && (Boolean((window as any).Capacitor?.isNativePlatform?.()) || window.location.protocol === 'file:');
+  const isNativeApp = isNativeAndroidApp();
   const isAuthenticated = Boolean(currentStudent || currentStaff || isAdminAuthenticated);
   const isStrictLockedOnMobile = isNativeApp && isMobile && !isAuthenticated;
 

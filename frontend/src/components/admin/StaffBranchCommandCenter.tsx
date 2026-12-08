@@ -51,6 +51,7 @@ export const StaffBranchCommandCenter: React.FC = () => {
     adminCreateTeacher,
     adminUpdateTeacher,
     adminDeleteTeacher,
+    deleteBranchAdmission,
     adminResetTeacherPassword,
     assignTaskToTeacher,
     applyStaffLeave,
@@ -224,16 +225,29 @@ export const StaffBranchCommandCenter: React.FC = () => {
   const enrolledCount = filteredAdmissions.filter(a => a.admissionType === 'Enrolled').length;
   const visitedCount = filteredAdmissions.filter(a => a.admissionType === 'Visited').length;
 
-  // Staff enriched with today's attendance & stats
+  // Staff enriched with today's attendance, cumulative attendance days & stats
   const staffWithTodayAttendance = filteredStaff.map(staff => {
-    const att = staffAttendance.find(a => a.staffId === staff.id && a.date === todayStr);
+    const sid = staff.id || (staff as any)._id;
+    const matchStaffAtt = (a: any) =>
+      a.staffId === sid ||
+      a.staffId === staff.id ||
+      a.staffId === (staff as any)._id ||
+      (staff.email && a.staffEmail?.toLowerCase() === staff.email.toLowerCase());
+
+    const teacherAttLogs = staffAttendance.filter(matchStaffAtt);
+    const att = teacherAttLogs.find(a => a.date === todayStr);
+    const presentDays = teacherAttLogs.filter(a => a.status === 'Present').length;
+    const leaveDays = teacherAttLogs.filter(a => a.status === 'On Leave').length;
+    const absentDays = teacherAttLogs.filter(a => a.status === 'Absent').length;
+
     const teacherAdmissions = branchAdmissions.filter(
-      a => a.assignedTeacherId === staff.id || a.assignedTeacherName === staff.name
+      a => a.assignedTeacherId === sid || a.assignedTeacherId === staff.id || a.assignedTeacherName === staff.name
     );
     const enrolled = teacherAdmissions.filter(a => a.admissionType === 'Enrolled').length;
     const visited = teacherAdmissions.filter(a => a.admissionType === 'Visited').length;
     const tasks = teacherTasks.filter(
-      t => t.assignedToStaffId === staff.id ||
+      t => t.assignedToStaffId === sid ||
+           t.assignedToStaffId === staff.id ||
            t.assignedToStaffId === (staff as any)._id ||
            t.assignedToStaffName?.toLowerCase() === staff.name?.toLowerCase() ||
            (staff.email && t.assignedToStaffId?.toLowerCase() === staff.email.toLowerCase())
@@ -242,9 +256,14 @@ export const StaffBranchCommandCenter: React.FC = () => {
 
     return {
       ...staff,
+      id: sid,
       todayStatus: att ? att.status : 'Not Marked',
       todayReason: att ? att.reason : '',
       todayCheckIn: att ? att.checkInTime : 'N/A',
+      presentDays,
+      leaveDays,
+      absentDays,
+      totalAttendanceLogs: teacherAttLogs.length,
       enrolledStudents: enrolled,
       visitedStudents: visited,
       totalStudents: teacherAdmissions.length,
@@ -264,7 +283,13 @@ export const StaffBranchCommandCenter: React.FC = () => {
 
   // Teacher dossier calculations
   const dossierAttendance = selectedTeacherForDossier
-    ? staffAttendance.filter(a => a.staffId === selectedTeacherForDossier.id)
+    ? staffAttendance
+        .filter(a =>
+          a.staffId === selectedTeacherForDossier.id ||
+          a.staffId === (selectedTeacherForDossier as any)._id ||
+          (selectedTeacherForDossier.email && a.staffEmail?.toLowerCase() === selectedTeacherForDossier.email.toLowerCase())
+        )
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     : [];
 
   const dossierTasks = selectedTeacherForDossier
@@ -438,57 +463,57 @@ export const StaffBranchCommandCenter: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+      {/* KPI Cards Grid (Responsive 2->3->6 cols so cards never clip inside Admin Hub sidebar layout) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         <div
           onClick={() => setSelectedBranch('All Branches')}
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg cursor-pointer hover:border-primary-500/50 transition-colors"
+          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg cursor-pointer hover:border-primary-500/50 transition-colors min-w-0"
           title="Click to view all faculty"
         >
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Faculty Count</p>
-            <Users className="w-3.5 h-3.5 text-primary-400" />
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Faculty Count</p>
+            <Users className="w-3.5 h-3.5 text-primary-400 shrink-0" />
           </div>
           <p className="text-3xl font-black text-primary-400 mt-1">{filteredStaff.length}</p>
-          <span className="text-[10px] text-primary-300 bg-primary-950/70 border border-primary-800/60 px-2 py-0.5 rounded-full font-semibold mt-2 inline-block">
+          <span className="text-[10px] text-primary-300 bg-primary-950/70 border border-primary-800/60 px-2 py-0.5 rounded-full font-semibold mt-2 inline-block max-w-full truncate">
             {selectedBranch === 'All Branches' ? 'All Campuses' : selectedBranch}
           </span>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Present Today</p>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg min-w-0">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Present Today</p>
           <p className="text-3xl font-black text-emerald-400 mt-1">{presentStaffCount}</p>
           <span className="text-[10px] text-emerald-300 bg-emerald-950/70 border border-emerald-800/60 px-2 py-0.5 rounded-full font-semibold mt-2 inline-block">
             On Campus
           </span>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">On Leave</p>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg min-w-0">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">On Leave</p>
           <p className="text-3xl font-black text-amber-400 mt-1">{leaveStaffCount}</p>
           <span className="text-[10px] text-amber-300 bg-amber-950/70 border border-amber-800/60 px-2 py-0.5 rounded-full font-semibold mt-2 inline-block">
             Documented
           </span>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Absent</p>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg min-w-0">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Absent</p>
           <p className="text-3xl font-black text-rose-400 mt-1">{absentStaffCount}</p>
           <span className="text-[10px] text-rose-300 bg-rose-950/70 border border-rose-800/60 px-2 py-0.5 rounded-full font-semibold mt-2 inline-block">
             {absentStaffCount > 0 ? 'Action Needed' : 'Zero Unapproved'}
           </span>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Enrolled Students</p>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg min-w-0">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Enrolled Students</p>
           <p className="text-3xl font-black text-emerald-400 mt-1">{enrolledCount}</p>
           <span className="text-[10px] text-emerald-300 bg-emerald-950/70 border border-emerald-800/60 px-2 py-0.5 rounded-full font-semibold mt-2 inline-block">
             Active Roster
           </span>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Visit Inquiries</p>
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg min-w-0">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate">Visit Inquiries</p>
           <p className="text-3xl font-black text-amber-400 mt-1">{visitedCount}</p>
           <span className="text-[10px] text-amber-300 bg-amber-950/70 border border-amber-800/60 px-2 py-0.5 rounded-full font-semibold mt-2 inline-block">
             Inquiry Leads
@@ -517,7 +542,7 @@ export const StaffBranchCommandCenter: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-2.5 pb-1">
           {/* All Campuses Pill */}
           <button
             type="button"
@@ -713,6 +738,7 @@ export const StaffBranchCommandCenter: React.FC = () => {
                   <th className="py-3 px-3 text-center">Enrolled</th>
                   <th className="py-3 px-3 text-center">Visited Leads</th>
                   <th className="py-3 px-3 text-center">Tasks Done</th>
+                  <th className="py-3 px-3 text-center">Attendance Days</th>
                   <th className="py-3 px-3">Today Status</th>
                   <th className="py-3 px-3">Check-In</th>
                   <th className="py-3 px-3 text-right">Actions</th>
@@ -789,6 +815,19 @@ export const StaffBranchCommandCenter: React.FC = () => {
                       <span className="font-mono text-xs text-white">
                         {staff.completedTasks} / {staff.totalTasks}
                       </span>
+                    </td>
+
+                    <td className="py-4 px-3 text-center">
+                      <div className="inline-flex flex-col items-center gap-0.5">
+                        <span className="inline-block bg-emerald-950/80 text-emerald-300 border border-emerald-700/70 font-black px-2.5 py-0.5 rounded-full text-[11px]">
+                          {staff.presentDays} Days Present
+                        </span>
+                        {(staff.leaveDays > 0 || staff.absentDays > 0) && (
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            {staff.leaveDays}L • {staff.absentDays}A
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     <td className="py-4 px-3">
@@ -881,13 +920,14 @@ export const StaffBranchCommandCenter: React.FC = () => {
                           type="button"
                           onClick={async () => {
                             if (window.confirm(`Permanently delete teacher "${staff.name}" (${staff.email})?`)) {
-                              await adminDeleteTeacher(staff.id);
+                              await adminDeleteTeacher(staff.id || (staff as any)._id);
                             }
                           }}
-                          className="bg-red-950/50 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 p-2 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer"
+                          className="bg-red-950/60 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
                           title="Delete Teacher Permanently"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Delete</span>
                         </button>
                       </div>
                     </td>
@@ -932,6 +972,7 @@ export const StaffBranchCommandCenter: React.FC = () => {
                     <th className="py-3 px-3">Status</th>
                     <th className="py-3 px-3">Fees / Date</th>
                     <th className="py-3 px-3">Notes</th>
+                    <th className="py-3 px-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
@@ -983,6 +1024,22 @@ export const StaffBranchCommandCenter: React.FC = () => {
 
                       <td className="py-3.5 px-3 max-w-[200px]">
                         <p className="text-slate-300 italic truncate">{adm.notes || '—'}</p>
+                      </td>
+
+                      <td className="py-3.5 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (window.confirm(`Permanently delete student record "${adm.studentName}"?`)) {
+                              await deleteBranchAdmission(adm.id || (adm as any)._id);
+                            }
+                          }}
+                          className="bg-red-950/60 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-all cursor-pointer"
+                          title="Delete Student Admission Record"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Delete</span>
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -1417,6 +1474,32 @@ export const StaffBranchCommandCenter: React.FC = () => {
             {/* Dossier Content 2: Teacher Attendance History */}
             {dossierTab === 'attendance' && (
               <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="bg-emerald-950/40 border border-emerald-800/60 rounded-2xl p-3">
+                    <p className="text-[10px] font-bold uppercase text-emerald-300">Days Present</p>
+                    <p className="text-2xl font-black text-emerald-400 mt-0.5">
+                      {dossierAttendance.filter(a => a.status === 'Present').length}
+                    </p>
+                  </div>
+                  <div className="bg-amber-950/40 border border-amber-800/60 rounded-2xl p-3">
+                    <p className="text-[10px] font-bold uppercase text-amber-300">On Leave Days</p>
+                    <p className="text-2xl font-black text-amber-400 mt-0.5">
+                      {dossierAttendance.filter(a => a.status === 'On Leave').length}
+                    </p>
+                  </div>
+                  <div className="bg-rose-950/40 border border-rose-800/60 rounded-2xl p-3">
+                    <p className="text-[10px] font-bold uppercase text-rose-300">Absent Days</p>
+                    <p className="text-2xl font-black text-rose-400 mt-0.5">
+                      {dossierAttendance.filter(a => a.status === 'Absent').length}
+                    </p>
+                  </div>
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+                    <p className="text-[10px] font-bold uppercase text-slate-400">Total Logged Days</p>
+                    <p className="text-2xl font-black text-white mt-0.5">
+                      {dossierAttendance.length}
+                    </p>
+                  </div>
+                </div>
                 <h3 className="font-bold text-white text-sm">Historical Attendance Records</h3>
                 {dossierAttendance.length === 0 ? (
                   <div className="text-center py-10 bg-slate-950/50 rounded-2xl border border-slate-800 text-xs text-slate-400">

@@ -2,6 +2,27 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { StudyMaterial, MaterialCategory } from '../../types';
 import { FileText, Plus, Trash2, Download, Eye, Layers, HardDrive, CheckCircle2, Sparkles, ExternalLink } from 'lucide-react';
+import { CategoryField } from '../common/CategoryField';
+
+const PDF_CATEGORY_PRESETS = [
+  { value: 'pdf_notes', label: 'PDF Notes' },
+  { value: 'formulas', label: 'Formula Books' },
+  { value: 'cheat_sheets', label: 'Cheat Sheets' },
+  { value: 'worksheets', label: 'Worksheets' },
+  { value: 'pyq', label: 'Past Papers (PYQ)' },
+  { value: 'important_questions', label: 'Important Questions' }
+];
+
+const PDF_CLASS_PRESETS = [
+  'Class 1–5',
+  'Class 6–8',
+  'Class 9',
+  'Class 10',
+  'Class 11',
+  'Class 12',
+  'Computer / DCA',
+  'Spoken English'
+];
 
 export const BooksPdfManager: React.FC = () => {
   const { studyMaterials, addStudyMaterial, deleteStudyMaterial, showToast } = useApp();
@@ -180,23 +201,30 @@ export const BooksPdfManager: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1">Target Class *</label>
-              <select
-                value={newPdf.targetClass}
-                onChange={e => setNewPdf({ ...newPdf, targetClass: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
-              >
-                <option>Class 1–5</option>
-                <option>Class 6–8</option>
-                <option>Class 9</option>
-                <option>Class 10</option>
-                <option>Class 11</option>
-                <option>Class 12</option>
-                <option>Computer / DCA</option>
-                <option>Spoken English</option>
-              </select>
-            </div>
+            <CategoryField
+              label="Target Class / Batch *"
+              required
+              value={newPdf.targetClass || ''}
+              onChange={val => setNewPdf({ ...newPdf, targetClass: val })}
+              options={[
+                ...PDF_CLASS_PRESETS,
+                ...studyMaterials.map(m => m.targetClass).filter(Boolean)
+              ]}
+              placeholder="Select class or type custom (e.g. Class 7 / NEET)..."
+              showChips={false}
+            />
+
+            <CategoryField
+              label="Material Category *"
+              required
+              value={newPdf.category || 'pdf_notes'}
+              onChange={val => setNewPdf({ ...newPdf, category: val as MaterialCategory })}
+              options={[
+                ...PDF_CATEGORY_PRESETS,
+                ...studyMaterials.map(m => m.category).filter(Boolean)
+              ]}
+              placeholder="Select preset or create new category..."
+            />
 
             <div>
               <label className="text-xs font-bold text-slate-300 block mb-1">Subject *</label>

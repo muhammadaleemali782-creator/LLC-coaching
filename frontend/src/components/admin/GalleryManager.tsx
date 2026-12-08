@@ -4,6 +4,15 @@ import { GalleryItem } from '../../types';
 import { Plus, Trash2, Image, Layers, Sparkles, ExternalLink, X, Save, Pencil, Check, Download, Lock, ShieldCheck } from 'lucide-react';
 import { ImageUploaderInput } from '../common/ImageUploaderInput';
 import { normalizeImageUrl } from '../../utils/imageCompressor';
+import { CategoryField } from '../common/CategoryField';
+
+const GALLERY_CATEGORY_PRESETS = [
+  { value: 'toppers', label: 'Toppers & Awards' },
+  { value: 'classroom', label: 'Classroom in Session' },
+  { value: 'lab', label: 'Computer & Science Lab' },
+  { value: 'events', label: 'Events & Seminars' },
+  { value: 'students', label: 'Student Activities' }
+];
 
 export const GalleryManager: React.FC = () => {
   const { galleryItems, addGalleryItem, updateGalleryItem, deleteGalleryItem, showToast } = useApp();
@@ -111,22 +120,17 @@ export const GalleryManager: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Category</label>
-                  <select
-                    value={editingItem.category}
-                    onChange={e => setEditingItem({ ...editingItem, category: e.target.value as any })}
-                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
-                  >
-                    <option value="toppers">🏆 Toppers & Awards</option>
-                    <option value="classroom">📚 Classroom in Session</option>
-                    <option value="lab">💻 Computer & Science Lab</option>
-                    <option value="event">🎉 Events & Functions</option>
-                    <option value="events">🎉 Events & Seminars</option>
-                    <option value="students">🗣️ Student Activities</option>
-                  </select>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <CategoryField
+                  label="Category (Select or Type Custom)"
+                  value={editingItem.category || ''}
+                  onChange={val => setEditingItem({ ...editingItem, category: val })}
+                  options={[
+                    ...GALLERY_CATEGORY_PRESETS,
+                    ...galleryItems.map(g => g.category).filter(Boolean)
+                  ]}
+                  accentClass="focus:border-purple-500"
+                />
 
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1">Event Date</label>
@@ -214,19 +218,17 @@ export const GalleryManager: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1">Category</label>
-              <select
-                value={newItem.category}
-                onChange={e => setNewItem({ ...newItem, category: e.target.value as any })}
-                className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-purple-500"
-              >
-                <option value="toppers">🏆 Toppers & Awards</option>
-                <option value="classroom">📚 Classroom in Session</option>
-                <option value="lab">💻 Computer & Science Lab</option>
-                <option value="events">🎉 Events & Seminars</option>
-              </select>
-            </div>
+            <CategoryField
+              label="Category (Select or Type New)"
+              value={newItem.category || ''}
+              onChange={val => setNewItem({ ...newItem, category: val })}
+              options={[
+                ...GALLERY_CATEGORY_PRESETS,
+                ...galleryItems.map(g => g.category).filter(Boolean)
+              ]}
+              placeholder="Select preset or create custom category (e.g. Farewell 2026)..."
+              accentClass="focus:border-purple-500"
+            />
 
             <div>
               <label className="text-xs font-bold text-slate-300 block mb-1">Event Date</label>

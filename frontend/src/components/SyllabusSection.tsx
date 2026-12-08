@@ -5,13 +5,29 @@ import { BookOpen, Download, ChevronDown, ChevronUp, CheckCircle2, Sparkles, Clo
 export const SyllabusSection: React.FC = () => {
   const { syllabuses, showToast, websiteSettings } = useApp();
   const [selectedClass, setSelectedClass] = useState<string>('Class 10');
+  const [selectedSubjectIdx, setSelectedSubjectIdx] = useState<number>(0);
   const [openChapterIdx, setOpenChapterIdx] = useState<number | null>(0); // Default first chapter expanded
 
-  const classes = ['Class 8', 'Class 9', 'Class 10', 'Class 12', 'Computer / DCA', 'English Speaking'];
+  const classes = React.useMemo(() => {
+    const base = ['Class 8', 'Class 9', 'Class 10', 'Class 12', 'Computer / DCA', 'English Speaking'];
+    const seen = new Set(base.map(c => c.toLowerCase()));
+    const extras: string[] = [];
+    (syllabuses || []).forEach(s => {
+      const cls = (s?.targetClass || '').trim();
+      if (cls && !seen.has(cls.toLowerCase())) {
+        seen.add(cls.toLowerCase());
+        extras.push(cls);
+      }
+    });
+    return [...base, ...extras];
+  }, [syllabuses]);
 
-  const foundSyllabus = Array.isArray(syllabuses) && syllabuses.length > 0
-    ? (syllabuses.find(s => s?.targetClass === selectedClass) || syllabuses[0])
-    : null;
+  const matchingSyllabuses = (syllabuses || []).filter(
+    s => s?.targetClass?.trim().toLowerCase() === selectedClass.trim().toLowerCase()
+  );
+  const foundSyllabus = matchingSyllabuses.length > 0
+    ? (matchingSyllabuses[selectedSubjectIdx] || matchingSyllabuses[0])
+    : (Array.isArray(syllabuses) && syllabuses.length > 0 ? syllabuses[0] : null);
 
   const activeSyllabus = {
     id: foundSyllabus?.id || 'default-syllabus',
@@ -66,6 +82,7 @@ export const SyllabusSection: React.FC = () => {
               key={cls}
               onClick={() => {
                 setSelectedClass(cls);
+                setSelectedSubjectIdx(0);
                 setOpenChapterIdx(0);
               }}
               className={`px-5 py-3 rounded-2xl text-xs sm:text-sm font-black whitespace-nowrap transition-all cursor-pointer border ${
@@ -78,6 +95,29 @@ export const SyllabusSection: React.FC = () => {
             </button>
           ))}
         </div>
+
+        {/* Subject Switcher when selected class has multiple syllabuses */}
+        {matchingSyllabuses.length > 1 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 -mt-6">
+            {matchingSyllabuses.map((ms, idx) => (
+              <button
+                key={ms.id || idx}
+                type="button"
+                onClick={() => {
+                  setSelectedSubjectIdx(idx);
+                  setOpenChapterIdx(0);
+                }}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                  selectedSubjectIdx === idx
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400'
+                }`}
+              >
+                {ms.subject} ({ms.totalMarks} Marks)
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 3D Elevated Master Syllabus Card */}
         <div className="bg-white border-2 border-slate-200/90 rounded-3xl p-5 sm:p-10 shadow-learner-lg space-y-8 relative overflow-hidden">

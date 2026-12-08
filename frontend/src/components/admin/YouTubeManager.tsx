@@ -1,16 +1,40 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { VideoLecture, VideoPlatform } from '../../types';
-import { Video, Plus, Trash2, Eye, EyeOff, Play, Share2, Sparkles, Pencil, X, Check } from 'lucide-react';
+import { Video, Plus, Trash2, Eye, EyeOff, Play, Share2, Sparkles, Pencil, X, Check, ListVideo } from 'lucide-react';
 import { Youtube } from '../SocialIcons';
 import { ImageUploaderInput } from '../common/ImageUploaderInput';
+import { CategoryField } from '../common/CategoryField';
 import { detectPlatform, extractVideoId, extractThumbnailFromUrl, fetchMediaDetails } from '../../utils/mediaExtractor';
+
+const PLAYLIST_PRESETS = [
+  'Class 10 Board Marathon',
+  'Class 12 Science & Math',
+  'Tally Prime & DCA Series',
+  'Spoken English Daily',
+  'Grammar Foundation',
+  'Quick Revision Shorts'
+];
 
 export const YouTubeManager: React.FC = () => {
   const { videos, addVideoLecture, updateVideoLecture, deleteVideoLecture, showToast, websiteSettings } = useApp();
   const [isAdding, setIsAdding] = useState(false);
   const [editingVideo, setEditingVideo] = useState<VideoLecture | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [selectedPlaylistFilter, setSelectedPlaylistFilter] = useState<string>('all');
+
+  const existingPlaylists = React.useMemo(() => {
+    const set = new Set<string>();
+    (videos || []).forEach(v => {
+      if (v.playlistName && v.playlistName.trim()) set.add(v.playlistName.trim());
+    });
+    return Array.from(set);
+  }, [videos]);
+
+  const playlistOptions = React.useMemo(
+    () => [...PLAYLIST_PRESETS, ...existingPlaylists],
+    [existingPlaylists]
+  );
 
   const [newVideo, setNewVideo] = useState<{
     title: string;
@@ -20,6 +44,7 @@ export const YouTubeManager: React.FC = () => {
     duration: string;
     subject: string;
     targetClass: string;
+    playlistName: string;
     instructor: string;
     views: string;
   }>({
@@ -30,6 +55,7 @@ export const YouTubeManager: React.FC = () => {
     duration: '15:00',
     subject: 'Mathematics',
     targetClass: 'Class 10',
+    playlistName: '',
     instructor: websiteSettings?.directorName || 'Aman Singh Gautam',
     views: '150 views'
   });
@@ -105,6 +131,7 @@ export const YouTubeManager: React.FC = () => {
       duration: newVideo.duration,
       subject: newVideo.subject,
       targetClass: newVideo.targetClass,
+      playlistName: newVideo.playlistName.trim(),
       instructor: newVideo.instructor,
       isFeatured: true,
       views: newVideo.views || '150 views'
@@ -119,6 +146,7 @@ export const YouTubeManager: React.FC = () => {
       duration: '15:00',
       subject: 'Mathematics',
       targetClass: 'Class 10',
+      playlistName: '',
       instructor: websiteSettings?.directorName || 'Aman Singh Gautam',
       views: '150 views'
     });
@@ -142,6 +170,7 @@ export const YouTubeManager: React.FC = () => {
         platform,
         targetClass: editingVideo.targetClass,
         subject: editingVideo.subject,
+        playlistName: (editingVideo.playlistName || '').trim(),
         instructor: editingVideo.instructor,
         duration: editingVideo.duration,
         views: editingVideo.views || '150 views',
@@ -238,27 +267,31 @@ export const YouTubeManager: React.FC = () => {
                   />
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Target Class / Batch</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingVideo.targetClass}
-                    onChange={e => setEditingVideo({ ...editingVideo, targetClass: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
-                  />
-                </div>
+                <CategoryField
+                  label="Playlist / Lecture Series (Select or Create New)"
+                  value={editingVideo.playlistName || ''}
+                  onChange={val => setEditingVideo({ ...editingVideo, playlistName: val })}
+                  options={playlistOptions}
+                  placeholder="Type new playlist name or pick existing..."
+                />
 
-                <div>
-                  <label className="text-xs font-bold text-slate-300 block mb-1">Subject / Topic</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingVideo.subject}
-                    onChange={e => setEditingVideo({ ...editingVideo, subject: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
-                  />
-                </div>
+                <CategoryField
+                  label="Target Class / Batch"
+                  required
+                  value={editingVideo.targetClass}
+                  onChange={val => setEditingVideo({ ...editingVideo, targetClass: val })}
+                  options={['Class 1–5', 'Class 6–8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'Computer / DCA', 'Spoken English', ...videos.map(v => v.targetClass).filter(Boolean)]}
+                  showChips={false}
+                />
+
+                <CategoryField
+                  label="Subject / Topic"
+                  required
+                  value={editingVideo.subject}
+                  onChange={val => setEditingVideo({ ...editingVideo, subject: val })}
+                  options={['Mathematics', 'Science', 'Physics', 'Chemistry', 'English', 'Computer / DCA', ...videos.map(v => v.subject).filter(Boolean)]}
+                  showChips={false}
+                />
 
                 <div>
                   <label className="text-xs font-bold text-slate-300 block mb-1">Instructor / Speaker</label>
@@ -357,27 +390,33 @@ export const YouTubeManager: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1">Target Class / Batch *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Class 10 / DCA / Spoken English"
-                value={newVideo.targetClass}
-                onChange={e => setNewVideo({ ...newVideo, targetClass: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
-              />
-            </div>
+            <CategoryField
+              label="Target Class / Batch *"
+              required
+              value={newVideo.targetClass}
+              onChange={val => setNewVideo({ ...newVideo, targetClass: val })}
+              options={['Class 1–5', 'Class 6–8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'Computer / DCA', 'Spoken English', ...videos.map(v => v.targetClass).filter(Boolean)]}
+              placeholder="e.g. Class 10 / DCA / Spoken English"
+              showChips={false}
+            />
 
-            <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1">Subject / Topic *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Mathematics / Science / English"
-                value={newVideo.subject}
-                onChange={e => setNewVideo({ ...newVideo, subject: e.target.value })}
-                className="w-full px-3.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-[#0066FF]"
+            <CategoryField
+              label="Subject / Topic *"
+              required
+              value={newVideo.subject}
+              onChange={val => setNewVideo({ ...newVideo, subject: val })}
+              options={['Mathematics', 'Science', 'Physics', 'Chemistry', 'English', 'Computer / DCA', ...videos.map(v => v.subject).filter(Boolean)]}
+              placeholder="e.g. Mathematics / Science / English"
+              showChips={false}
+            />
+
+            <div className="md:col-span-2">
+              <CategoryField
+                label="Playlist / Lecture Series (Create New Playlist or Select Existing)"
+                value={newVideo.playlistName}
+                onChange={val => setNewVideo({ ...newVideo, playlistName: val })}
+                options={playlistOptions}
+                placeholder="Type a new playlist name (e.g. Class 10 Maths Unit 1) or pick below..."
               />
             </div>
 
@@ -404,8 +443,45 @@ export const YouTubeManager: React.FC = () => {
         </form>
       )}
 
+      {existingPlaylists.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+          <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mr-1">
+            <ListVideo className="w-3.5 h-3.5 text-amber-400" />
+            <span>Playlists:</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedPlaylistFilter('all')}
+            className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+              selectedPlaylistFilter === 'all'
+                ? 'bg-[#0066FF] text-white'
+                : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'
+            }`}
+          >
+            All Videos ({videos.length})
+          </button>
+          {existingPlaylists.map(pl => (
+            <button
+              key={pl}
+              type="button"
+              onClick={() => setSelectedPlaylistFilter(pl)}
+              className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                selectedPlaylistFilter === pl
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'
+              }`}
+            >
+              {pl} ({videos.filter(v => (v.playlistName || '').trim() === pl).length})
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {videos.map(v => {
+        {(selectedPlaylistFilter === 'all'
+          ? videos
+          : videos.filter(v => (v.playlistName || '').trim() === selectedPlaylistFilter)
+        ).map(v => {
           const platform = v.platform || (v.youtubeUrl && v.youtubeUrl.includes('instagram') ? 'instagram' : v.youtubeUrl && v.youtubeUrl.includes('facebook') ? 'facebook' : 'youtube');
           const cleanYtId = extractVideoId(v.videoUrl || v.youtubeUrl || v.videoId || v.youtubeId || '', 'youtube') || v.videoId || v.youtubeId || 't1a9Kmd_cS8';
           
@@ -451,6 +527,12 @@ export const YouTubeManager: React.FC = () => {
                 </div>
 
                 <h4 className="text-xs font-black text-white line-clamp-2">{v.title}</h4>
+                {v.playlistName && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                    <ListVideo className="w-3 h-3" />
+                    <span>{v.playlistName}</span>
+                  </span>
+                )}
                 
                 <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
                   <span className="text-[10px] text-slate-400">{v.instructor}</span>

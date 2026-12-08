@@ -122,6 +122,15 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
   const [selectedPhotoForModal, setSelectedPhotoForModal] = useState<any | null>(null);
   const [batchCategoryFilter, setBatchCategoryFilter] = useState<string>('all');
   const [galleryCategoryFilter, setGalleryCategoryFilter] = useState<string>('all');
+  const [videoPlaylistFilter, setVideoPlaylistFilter] = useState<string>('all');
+
+  const videoPlaylists = React.useMemo(() => {
+    const names = new Set<string>();
+    (videos || []).forEach(v => {
+      if (v.playlistName && v.playlistName.trim()) names.add(v.playlistName.trim());
+    });
+    return Array.from(names);
+  }, [videos]);
 
   // Featured Announcement Slides (Admin Official Uploaded Gallery Photos Only)
   const allSlides = React.useMemo(() => {
@@ -782,6 +791,11 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
                   <h4 className="text-[11px] font-bold line-clamp-1 leading-tight" style={{ color: '#1e293b' }}>
                     {vid.title}
                   </h4>
+                  {vid.playlistName && (
+                    <span className="inline-block text-[9px] font-black text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded mt-0.5 truncate max-w-full">
+                      {vid.playlistName}
+                    </span>
+                  )}
                   <div className="flex items-center justify-between text-[10px] mt-0.5" style={{ color: '#94a3b8' }}>
                     <span className="truncate max-w-[100px]">{vid.instructor || `${websiteSettings?.directorName || 'Aman Singh Gautam'} Sir`}</span>
                     <span className="font-bold text-rose-500 shrink-0">{formatViewCount(vid.views)}</span>
@@ -1140,6 +1154,33 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
               </button>
             </div>
 
+            {/* Playlist Filter Bar inside Video Sheet */}
+            {videoPlaylists.length > 0 && (
+              <div className="px-4 py-2 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto scrollbar-none bg-slate-50">
+                <button
+                  type="button"
+                  onClick={() => setVideoPlaylistFilter('all')}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer ${
+                    videoPlaylistFilter === 'all' ? 'bg-red-600 text-white' : 'bg-white text-slate-600 border border-slate-200'
+                  }`}
+                >
+                  All ({videos.length})
+                </button>
+                {videoPlaylists.map(pl => (
+                  <button
+                    key={pl}
+                    type="button"
+                    onClick={() => setVideoPlaylistFilter(pl)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer ${
+                      videoPlaylistFilter === pl ? 'bg-red-600 text-white' : 'bg-white text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    {pl}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Video List */}
             <div className="p-4 overflow-y-auto space-y-3 flex-1">
               {isInitialSyncLoading && (!videos || videos.length === 0) ? (
@@ -1164,7 +1205,10 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
                   <p className="text-[10px] text-slate-400 mt-1">Live concept classes are ongoing at campus.</p>
                 </div>
               ) : (
-                videos.map(vid => (
+                (videoPlaylistFilter === 'all'
+                  ? videos
+                  : videos.filter(v => (v.playlistName || '').trim() === videoPlaylistFilter)
+                ).map(vid => (
                   <div
                     key={vid.id}
                     onClick={() => {

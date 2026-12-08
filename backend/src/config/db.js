@@ -87,6 +87,7 @@ const VideoSchema = new mongoose.Schema({
   views: String,
   subject: String,
   targetClass: String,
+  playlistName: { type: String, default: '' },
   instructor: String,
   isPublished: { type: Boolean, default: true },
   isFeatured: { type: Boolean, default: true },

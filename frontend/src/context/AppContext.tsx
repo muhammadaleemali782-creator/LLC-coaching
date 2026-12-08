@@ -158,6 +158,9 @@ export interface AppContextType {
   deleteCourse: (id: string) => void;
   addStudyMaterial: (mat: Omit<StudyMaterial, 'id' | 'dateAdded' | 'downloadsCount'>) => void;
   deleteStudyMaterial: (id: string) => void;
+  addSyllabus: (syllabus: Omit<SyllabusItem, 'id'> & { id?: string }) => Promise<void>;
+  updateSyllabus: (syllabus: SyllabusItem) => Promise<void>;
+  deleteSyllabus: (id: string) => Promise<void>;
   addNotice: (notice: Omit<Notice, 'id' | 'date'>) => void;
   deleteNotice: (id: string) => void;
   addVideoLecture: (video: Omit<VideoLecture, 'id' | 'views'>) => void;
@@ -198,6 +201,7 @@ export interface AppContextType {
   addHoliday: (holiday: { date: string; endDate?: string; title: string; type: 'Holiday' | 'Half Day' | 'Exam Off'; branch?: string }) => Promise<boolean>;
   deleteHoliday: (holidayId: string) => Promise<boolean>;
   registerBranchAdmission: (admission: Omit<BranchAdmission, 'id' | 'createdAt'>) => Promise<boolean>;
+  deleteBranchAdmission: (id: string) => Promise<boolean>;
   adminCreateTeacher: (teacherData: { name: string; email: string; phone?: string; password: string; branch?: string; designation?: string }) => Promise<boolean>;
   adminUpdateTeacher: (staffId: string, updateData: { name?: string; phone?: string; branch?: string; designation?: string }) => Promise<boolean>;
   adminDeleteTeacher: (staffId: string) => Promise<boolean>;
@@ -1449,6 +1453,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const deleteBranchAdmission = async (id: string): Promise<boolean> => {
+    try {
+      const res = await api.staff.deleteAdmission(id);
+      setBranchAdmissions(prev => prev.filter(a => a.id !== id && (a as any)._id !== id));
+      await refreshStaffData();
+      showToast(res.message || 'Student admission record deleted.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to delete student admission record.', 'error');
+      return false;
+    }
+  };
+
   const adminResetTeacherPassword = async (staffId: string, newPassword: string): Promise<boolean> => {
     try {
       const res = await api.staff.resetPassword({ staffId, newPassword });
@@ -2044,11 +2061,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCourse = async (course: Course) => {
+    const cid = course.id || (course as any)._id;
     try {
-      await api.courses.update(course.id, course);
+      await api.courses.update(cid, course);
     } catch (e) {}
     setCourses(prev => {
-      const updated = prev.map(c => (c.id === course.id ? course : c));
+      const updated = prev.map(c => ((c.id === cid || (c as any)._id === cid) ? course : c));
       saveItem('lcc_courses', updated);
       return updated;
     });
@@ -2060,7 +2078,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await api.courses.delete(id);
     } catch (e) {}
     setCourses(prev => {
-      const updated = prev.filter(c => c.id !== id);
+      const updated = prev.filter(c => c.id !== id && (c as any)._id !== id);
       saveItem('lcc_courses', updated);
       return updated;
     });
@@ -2087,11 +2105,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteStudyMaterial = (id: string) => {
     api.media.deletePDF(id).catch(() => {});
     setStudyMaterials(prev => {
-      const updated = prev.filter(m => m.id !== id);
+      const updated = prev.filter(m => m.id !== id && (m as any)._id !== id);
       saveItem('lcc_study_materials', updated);
       return updated;
     });
     showToast('Study material deleted.', 'info');
+  };
+
+  // Syllabus Management (Cloud DB + Local Cache)
+  const addSyllabus = async (sylData: Omit<SyllabusItem, 'id'> & { id?: string }) => {
+    let saved: SyllabusItem = { ...sylData, id: sylData.id || `syl-${Date.now()}` } as SyllabusItem;
+    try {
+      const res = await api.syllabus.create(saved);
+      if (res && res.data) saved = res.data;
+    } catch (e: any) {
+      console.warn('Cloud syllabus create note:', e.message);
+    }
+    setSyllabuses(prev => {
+      const updated = [saved, ...prev.filter(s => s.id !== saved.id)];
+      saveItem('lcc_syllabus', updated);
+      return updated;
+    });
+    showToast(`Syllabus "${saved.subject} (${saved.targetClass})" published!`, 'success');
+  };
+
+  const updateSyllabus = async (syllabus: SyllabusItem) => {
+    const sid = syllabus.id || (syllabus as any)._id;
+    let saved = syllabus;
+    try {
+      const res = await api.syllabus.update(sid, syllabus);
+      if (res && res.data) saved = res.data;
+    } catch (e: any) {
+      console.warn('Cloud syllabus update note:', e.message);
+    }
+    setSyllabuses(prev => {
+      const updated = prev.map(s => ((s.id === sid || (s as any)._id === sid) ? saved : s));
+      saveItem('lcc_syllabus', updated);
+      return updated;
+    });
+    showToast(`Syllabus "${saved.subject} (${saved.targetClass})" updated & saved live!`, 'success');
+  };
+
+  const deleteSyllabus = async (id: string) => {
+    try {
+      await api.syllabus.delete(id);
+    } catch (e: any) {
+      console.warn('Cloud syllabus delete note:', e.message);
+    }
+    setSyllabuses(prev => {
+      const updated = prev.filter(s => s.id !== id && (s as any)._id !== id);
+      saveItem('lcc_syllabus', updated);
+      return updated;
+    });
+    showToast('Syllabus deleted permanently.', 'info');
   };
 
   // Notice Management (Backend Integrated)
@@ -2149,7 +2215,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateVideoLecture = async (id: string, video: Partial<VideoLecture>) => {
     setVideos(prev => {
-      const updated = prev.map(v => (v.id === id ? { ...v, ...video } : v));
+      const updated = prev.map(v => ((v.id === id || (v as any)._id === id) ? { ...v, ...video } : v));
       saveItem('lcc_videos', updated);
       return updated;
     });
@@ -2165,7 +2231,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleVideoLecture = (id: string) => {
     api.media.toggleVideo(id).catch(() => {});
     setVideos(prev => {
-      const updated = prev.map(v => (v.id === id ? { ...v, isPublished: !v.isPublished } : v));
+      const updated = prev.map(v => ((v.id === id || (v as any)._id === id) ? { ...v, isPublished: !v.isPublished } : v));
       saveItem('lcc_videos', updated);
       return updated;
     });
@@ -2174,7 +2240,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteVideoLecture = (id: string) => {
     api.media.deleteVideo(id).catch(() => {});
     setVideos(prev => {
-      const updated = prev.filter(v => v.id !== id);
+      const updated = prev.filter(v => v.id !== id && (v as any)._id !== id);
       saveItem('lcc_videos', updated);
       return updated;
     });
@@ -2406,6 +2472,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteCourse,
         addStudyMaterial,
         deleteStudyMaterial,
+        addSyllabus,
+        updateSyllabus,
+        deleteSyllabus,
         addNotice,
         deleteNotice,
         addVideoLecture,
@@ -2435,6 +2504,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logoutStaff,
         markStaffAttendance,
         registerBranchAdmission,
+        deleteBranchAdmission,
         adminCreateTeacher,
         adminUpdateTeacher,
         adminDeleteTeacher,
