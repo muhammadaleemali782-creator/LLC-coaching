@@ -21,7 +21,7 @@ import { AdBanner } from './ads/AdBanner';
 import { ADMIN_GALLERY_ITEMS } from '../data/adminGallery';
 
 export const Hero: React.FC = () => {
-  const { navigateTo, setIsStudentAuthModalOpen, websiteSettings, galleryItems, courses, isInitialSyncLoading } = useApp();
+  const { navigateTo, setIsStudentAuthModalOpen, setIsLiveSupportChatOpen, websiteSettings, galleryItems, courses, isInitialSyncLoading } = useApp();
 
   // Slide Images strictly using official Admin-uploaded Gallery items only
   const sourceGallery = (galleryItems && galleryItems.length > 0) ? galleryItems : ADMIN_GALLERY_ITEMS;
@@ -83,7 +83,7 @@ export const Hero: React.FC = () => {
               { label: 'Notices', icon: '📢', desc: 'Exams & News', onClick: () => navigateTo('notices', 'notices-section'), color: 'from-purple-500 to-violet-600' },
               { label: 'Toppers', icon: '🏆', desc: 'Merit List', onClick: () => navigateTo('reviews', 'reviews-section'), color: 'from-yellow-400 to-amber-600' },
               { label: 'Gurus', icon: '👨‍🏫', desc: 'Faculty Team', onClick: () => navigateTo('home', 'about-section'), color: 'from-cyan-500 to-blue-600' },
-              { label: 'Ask Doubt', icon: '💬', desc: '1:1 WhatsApp', onClick: () => { const digits = (websiteSettings?.contactPhone || '919250703092').replace(/[^0-9]/g, ''); window.open(`https://wa.me/${digits.length === 10 ? '91' + digits : digits}`, '_blank'); }, color: 'from-emerald-500 to-green-600' }
+              { label: 'Ask Query', icon: '🤖', desc: 'Smart Bot', onClick: () => setIsLiveSupportChatOpen(true), color: 'from-emerald-500 to-green-600' }
             ].map((tile, i) => (
               <button
                 key={i}
@@ -182,6 +182,30 @@ export const Hero: React.FC = () => {
                           <span className="font-bold text-[11px] sm:text-xs text-slate-800 leading-tight">Official Study Notes & PDF Books</span>
                         </div>
                         <span className="text-[9px] font-black text-rose-700 shrink-0 bg-rose-100/70 px-1.5 py-0.5 rounded ml-1">Free</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => navigateTo('reviews', 'reviews-section')}
+                        className="w-full text-left px-3 py-2 sm:py-2.5 rounded-xl hover:bg-blue-50 hover:text-[#0B3B95] transition-colors flex items-center justify-between border border-slate-100 bg-slate-50/80 active:scale-[0.99]"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-amber-600 text-base shrink-0">💬</span>
+                          <span className="font-bold text-[11px] sm:text-xs text-slate-800 leading-tight">Public Comments &amp; Reviews</span>
+                        </div>
+                        <span className="text-[9px] font-black text-amber-700 shrink-0 bg-amber-100/70 px-1.5 py-0.5 rounded ml-1">Post</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => setIsLiveSupportChatOpen(true)}
+                        className="w-full text-left px-3 py-2 sm:py-2.5 rounded-xl hover:bg-emerald-50 hover:text-emerald-800 transition-colors flex items-center justify-between border border-emerald-100 bg-emerald-50/60 active:scale-[0.99]"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-emerald-600 text-base shrink-0">🤖</span>
+                          <span className="font-bold text-[11px] sm:text-xs text-slate-800 leading-tight">Smart AI Bot &amp; Ask Query</span>
+                        </div>
+                        <span className="text-[9px] font-black text-emerald-700 shrink-0 bg-emerald-100 px-1.5 py-0.5 rounded ml-1">Live</span>
                       </button>
                     </li>
                   </ul>

@@ -33,8 +33,9 @@ export const StudentAuthModal: React.FC = () => {
   const [confirmNewPass, setConfirmNewPass] = useState('');
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
+  const isNativeApp = typeof window !== 'undefined' && (Boolean((window as any).Capacitor?.isNativePlatform?.()) || window.location.protocol === 'file:');
   const isAuthenticated = Boolean(currentStudent || currentStaff || isAdminAuthenticated);
-  const isStrictLockedOnMobile = isMobile && !isAuthenticated;
+  const isStrictLockedOnMobile = isNativeApp && isMobile && !isAuthenticated;
 
   if (!isStudentAuthModalOpen) return null;
 

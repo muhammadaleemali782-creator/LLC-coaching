@@ -118,7 +118,7 @@ export interface AppContextType {
 
   enrollInCourse: (courseId: string, paymentMethod: string) => Promise<boolean>;
   startEnrollment: (course: Course) => void;
-  submitAdmissionInquiry: (inquiry: Omit<AdmissionInquiry, 'id' | 'date' | 'status'>) => void;
+  submitAdmissionInquiry: (inquiry: Omit<AdmissionInquiry, 'id' | 'date' | 'status'>) => Promise<boolean>;
   
   // Ads Actions
   addAd: (ad: Advertisement) => Promise<void>;
@@ -1826,16 +1826,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const submitAdmissionInquiry = (inquiry: Omit<AdmissionInquiry, 'id' | 'date' | 'status'>) => {
-    api.inquiries.submit(inquiry).catch(() => {});
-    const newInquiry: AdmissionInquiry = {
-      ...inquiry,
-      id: `inq-${Date.now()}`,
-      date: new Date().toISOString().split('T')[0],
-      status: 'New'
-    };
-    setInquiries(prev => [newInquiry, ...prev]);
-    showToast('Inquiry submitted! Our counseling desk will contact you soon.', 'success');
+  const submitAdmissionInquiry = async (inquiry: Omit<AdmissionInquiry, 'id' | 'date' | 'status'>): Promise<boolean> => {
+    try {
+      const res = await api.inquiries.submit(inquiry);
+      const savedInquiry: AdmissionInquiry = res?.data || {
+        ...inquiry,
+        id: `inq-${Date.now()}`,
+        date: new Date().toISOString().split('T')[0],
+        status: 'New'
+      };
+      setInquiries(prev => [savedInquiry, ...prev]);
+      showToast('Query submitted! Our counseling desk will contact you soon.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to submit query. Please retry or call helpline.', 'error');
+      return false;
+    }
   };
 
   // Course Management (Backend Integrated)

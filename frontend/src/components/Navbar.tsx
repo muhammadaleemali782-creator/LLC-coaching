@@ -86,7 +86,7 @@ export const Navbar: React.FC = () => {
             className="bg-emerald-500 hover:bg-emerald-600 text-white px-2.5 py-0.5 rounded-full flex items-center gap-1 transition-colors whitespace-nowrap shadow-xs cursor-pointer"
           >
             <MessageSquare className="w-3 h-3 shrink-0" />
-            <span>Live Helpdesk</span>
+            <span>Smart Bot & Query</span>
           </button>
         </div>
       </div>
@@ -393,10 +393,10 @@ export const Navbar: React.FC = () => {
             type="button"
             onClick={() => setIsLiveSupportChatOpen(true)}
             className="bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-black px-2.5 py-1.5 rounded-full flex items-center gap-1 shadow-sm transition-all cursor-pointer"
-            title="Live Student Doubt & Helpdesk"
+            title="Smart AI Bot & Quick Query"
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            <span>Doubts</span>
+            <span>Smart Bot</span>
           </button>
 
           {/* Quick Drawer Menu */}

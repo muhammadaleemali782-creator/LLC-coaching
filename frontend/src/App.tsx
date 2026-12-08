@@ -149,9 +149,11 @@ const MainContent: React.FC = () => {
     };
   }, []);
 
-  // On Mobile App Open (< 1024px): Immediately prompt Login / Register if user is not authenticated
+  // Only auto-open login wall inside packaged native Capacitor APK; mobile web visitors can access Smart Bot, Comments & Queries freely
   React.useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    if (typeof window === 'undefined') return;
+    const isNativeApp = Boolean((window as any).Capacitor?.isNativePlatform?.()) || window.location.protocol === 'file:';
+    if (isNativeApp && window.innerWidth < 1024) {
       const targetView = resolveViewFromLocation();
       if (targetView === 'staff-portal' || targetView === 'admin-panel') return;
       const hasStudent = localStorage.getItem('lcc_student_session');
@@ -262,6 +264,29 @@ const MainContent: React.FC = () => {
                       >
                         Sign In / Create Account
                       </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                        <button
+                          type="button"
+                          onClick={() => setIsLiveSupportChatOpen(true)}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold cursor-pointer"
+                        >
+                          🤖 Smart Bot &amp; Query
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('reviews', 'reviews-section')}
+                          className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer"
+                        >
+                          💬 Comments
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('admission', 'admission-section')}
+                          className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0066FF] border border-blue-200 text-xs font-bold cursor-pointer"
+                        >
+                          📩 Send Inquiry
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <MobileAppHome

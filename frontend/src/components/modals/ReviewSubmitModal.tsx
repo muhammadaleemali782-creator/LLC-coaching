@@ -83,7 +83,7 @@ export const ReviewSubmitModal: React.FC<ReviewSubmitModalProps> = ({ isOpen, on
             <input
               type="text"
               required
-              placeholder="e.g. Ananya Sharma"
+              placeholder="e.g. Priya Verma"
               value={name}
               onChange={e => setName(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#0066FF]"

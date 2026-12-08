@@ -24,7 +24,7 @@ export const ContactSection: React.FC = () => {
       return;
     }
     try {
-      await submitAdmissionInquiry({
+      const ok = await submitAdmissionInquiry({
         studentName: form.name,
         parentName: 'Website Contact Form',
         phone: form.phone,
@@ -33,7 +33,7 @@ export const ContactSection: React.FC = () => {
         targetCourse: 'Counseling Callback',
         message: form.message || 'Callback requested via Contact Us form.'
       });
-      setSent(true);
+      if (ok) setSent(true);
     } catch {
       showToast('Failed to send inquiry. Please call us directly.', 'error');
     }

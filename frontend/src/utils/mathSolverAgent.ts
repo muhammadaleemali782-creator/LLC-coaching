@@ -14,6 +14,16 @@ export interface AgentResponse {
   reply: string;
 }
 
+export interface SmartBotContext {
+  courses?: Array<{ title?: string; fee?: number; duration?: string }>;
+  websiteSettings?: {
+    instituteName?: string;
+    directorName?: string;
+    contactPhone?: string;
+    contactAddress?: string;
+  };
+}
+
 // ─────────────────────────────────────────────────────────
 // HELPER FUNCTIONS
 // ─────────────────────────────────────────────────────────
@@ -46,9 +56,12 @@ const isPrime = (n: number): boolean => {
 // ─────────────────────────────────────────────────────────
 // MAIN ACADEMIC QUERY SOLVER
 // ─────────────────────────────────────────────────────────
-export const solveAcademicQuery = (query: string): AgentResponse => {
+export const solveAcademicQuery = (query: string, context?: SmartBotContext): AgentResponse => {
   const raw = query.trim();
   const q = raw.toLowerCase();
+  const directorName = context?.websiteSettings?.directorName || 'Aman Singh Gautam';
+  const contactPhone = context?.websiteSettings?.contactPhone || '+91 9250703092';
+  const contactAddress = context?.websiteSettings?.contactAddress || 'Palahipatti Main Campus, Sindhora Road, Near Union Bank, Varanasi';
 
   // ══════════════════════════════════════════════
   // 1. GREETINGS & DIRECT HELP INQUIRY
@@ -82,42 +95,21 @@ export const solveAcademicQuery = (query: string): AgentResponse => {
     q.includes('maam') ||
     q.includes('mentor') ||
     q.includes('kaun hai') ||
-    q.includes('aman arora') ||
     q.includes('aman singh') ||
     q.includes('aman sir') ||
     q.includes('gautam') ||
-    q.includes('rajesh') ||
-    q.includes('ananya') ||
-    q.includes('amit')
+    q.includes('director')
   ) {
     if (q.includes('aman') || q.includes('director') || q.includes('gautam')) {
       return {
         type: 'counseling',
-        reply: `✨ [L.C.C. AI Study Assistant - Director & Faculty]\n\n👨‍🏫 Aman Singh Gautam (Managing Director & Senior Mentor)\n• Subjects: Mathematics, Physics & Board Exam Mastery\n• Experience: 15+ years of dedicated coaching in Varanasi\n• Specialization: Conceptual clarity, shortcuts for competitive entrance, and personalized student mentoring.\n• Location: Palahipatti Main Campus.\n\n"Director Aman Singh Gautam sir personally mentors Class 9–12 students and monitors academic progress weekly."`
-      };
-    }
-    if (q.includes('rajesh')) {
-      return {
-        type: 'counseling',
-        reply: `✨ [L.C.C. AI Study Assistant - Faculty Profile]\n\n👨‍🏫 Rajesh Verma (Senior Mathematics Faculty)\n• Subjects: Class 9–10 Mathematics, Quantitative Aptitude & Reasoning\n• Specialization: Board exam NCERT questions, geometry proofs, and algebra speed techniques.\n• Availability: Daily doubt counter at Palahipatti and Sindhora campuses.`
-      };
-    }
-    if (q.includes('ananya')) {
-      return {
-        type: 'counseling',
-        reply: `✨ [L.C.C. AI Study Assistant - Faculty Profile]\n\n👩‍🏫 Mrs. Ananya Sharma (Senior Science Faculty)\n• Subjects: Physics, Chemistry & Biology (Classes 6–10) & Junior Foundation\n• Specialization: Practical science demonstrations, chemistry reaction mechanisms, and biology diagrams.`
-      };
-    }
-    if (q.includes('amit')) {
-      return {
-        type: 'counseling',
-        reply: `✨ [L.C.C. AI Study Assistant - Faculty Profile]\n\n👨‍🏫 Amit Kumar (Computer & Commerce Faculty)\n• Subjects: DCA Diploma, Tally Prime with GST, MS Office Suite, Python/C basics\n• Specialization: Hands-on practical computer training in L.C.C. air-conditioned lab.`
+        reply: `✨ [L.C.C. Smart Bot - Director & Leadership]\n\n👨‍🏫 ${directorName} (Managing Director & Senior Mentor)\n• Focus: Conceptual mastery in Mathematics, Science, Board Prep & Career Guidance\n• Campus: ${contactAddress}\n• Helpline: ${contactPhone}\n\n"Director ${directorName} personally mentors batches and monitors student progress every week."`
       };
     }
 
     return {
       type: 'counseling',
-      reply: `✨ [L.C.C. AI Study Assistant - Our Distinguished Faculty]\n\nL.C.C. coaching me expert mentors ki team padhati hai:\n\n1. 👨‍🏫 Aman Singh Gautam (Managing Director & Senior Mentor) — Mathematics, Physics & Strategy\n2. 👨‍🏫 Rajesh Verma (Senior Faculty) — Class 9–10 Mathematics & Aptitude\n3. 👩‍🏫 Mrs. Ananya Sharma (Senior Faculty) — Science (Physics, Chemistry, Biology)\n4. 👨‍🏫 Amit Kumar (Computer Faculty) — DCA Diploma & Tally Prime with GST\n\nDaily 1-on-1 doubt clearing counters available hain.`
+      reply: `✨ [L.C.C. Smart Bot - Teaching Team]\n\nL.C.C. led by Director ${directorName} offers dedicated batch mentors for:\n• School Foundation & Board Classes (Classes 1–12)\n• Computer Practical Lab (DCA / ADCA / Tally Prime)\n• Spoken English & Personality Development\n\nDaily 1-on-1 doubt clearing support & weekly test reviews are available at Palahipatti Main Campus. Call ${contactPhone} or use the "Send Query" tab for a callback!`
     };
   }
 
@@ -640,33 +632,72 @@ export const solveAcademicQuery = (query: string): AgentResponse => {
   }
 
   // ══════════════════════════════════════════════
-  // 10. ADMISSION, FEES & TIMINGS
+  // 10. COURSES, FEES, ADMISSION, QUERY, COMMENTS & APK
   // ══════════════════════════════════════════════
-  if (q.includes('fee') || q.includes('fees') || q.includes('paisa') || q.includes('kitna lagta') || q.includes('cost')) {
+  if (
+    q.includes('fee') ||
+    q.includes('fees') ||
+    q.includes('paisa') ||
+    q.includes('kitna lagta') ||
+    q.includes('cost') ||
+    q.includes('course') ||
+    q.includes('batch')
+  ) {
+    const liveCourses = (context?.courses || []).filter(c => c && c.title);
+    const feeLines = liveCourses.length > 0
+      ? liveCourses.map(c => `• ${c.title}: ₹${Number(c.fee || 0).toLocaleString('en-IN')}${c.duration ? ` (${c.duration})` : ''}`).join('\n')
+      : [
+          '• Junior Champs (Class 1 to 5): ₹4,000 (1 Year Academic)',
+          '• Class 9 & 10 Board Exam Ace: ₹9,500 (1 Year Full Course)',
+          '• Professional Computer Diploma (DCA / ADCA / Tally Prime): ₹7,000',
+          '• Fluent Spoken English Masterclass: ₹4,000 (3 Months Intensive)'
+        ].join('\n');
+
     return {
       type: 'counseling',
-      reply: `✨ [L.C.C. AI Study Assistant - Fee Structure 2026–27]\n\n• Class 9 & 10: ₹6,999/year (₹999/month)\n• Class 11 & 12: ₹8,499/year (₹1,299/month)\n• Computer DCA Diploma: ₹4,999 (6 months full practical)\n• Spoken English: ₹2,499 (3 months mastery)\n\nDirect UPI QR payment par fee evidence submit kar sakte hain.`
+      reply: `✨ [L.C.C. Smart Bot - Courses & Fee Structure 2026–27]\n\n${feeLines}\n\n💡 Aap course select karke direct "Enroll Now" kar sakte hain, ya upar "Send Query" tab se scholarship / callback pooch sakte hain!`
+    };
+  }
+
+  if (q.includes('comment') || q.includes('review') || q.includes('feedback') || q.includes('rating')) {
+    return {
+      type: 'counseling',
+      reply: `✨ [L.C.C. Smart Bot - Public Comments & Reviews]\n\n💬 Aap website par "Reviews & Comments" section me apna public comment aur star rating de sakte hain!\n• Niche "Post a Comment" button par click karein ya Reviews section me seedha comment box bharein.\n• Admin approval ke baad aapka comment website par live dikhta hai.`
+    };
+  }
+
+  if (q.includes('query') || q.includes('inquiry') || q.includes('enquiry') || q.includes('callback') || q.includes('call back') || q.includes('contact')) {
+    return {
+      type: 'counseling',
+      reply: `✨ [L.C.C. Smart Bot - Direct Query & Callback]\n\n📩 Seedha query bhejne ke liye upar "Send Query" tab par click karein!\nApna Naam, Mobile Number aur apna Sawal likh kar bhejein — yeh seedha Director ${directorName} ke Counseling Desk tak pahuchega.\n📞 Direct Helpline: ${contactPhone}`
+    };
+  }
+
+  if (q.includes('apk') || q.includes('android') || q.includes('mobile app') || q.includes('download app')) {
+    return {
+      type: 'counseling',
+      reply: `✨ [L.C.C. Smart Bot - Official Android Apps]\n\n📱 L.C.C. ke 3 dedicated signed Android APKs website par "App Download" section me available hain:\n• Student App (Classes, Study Vault, Doubts & Exams)\n• Staff / Teacher Portal App\n• Admin Management App\nDownload ke liye homepage par "App Download" section dekhein!`
     };
   }
 
   if (q.includes('admission') || q.includes('dakhila') || q.includes('enroll') || q.includes('join')) {
     return {
       type: 'counseling',
-      reply: `✨ [L.C.C. AI Study Assistant - Admission Procedure]\n\n🎯 Admissions Open for 2026–27!\n1. App me "Enroll Now" par click karein.\n2. Course choose karke UPI QR se fee transfer karein.\n3. UTR number submit karein — Director verify karke access unlock karenge.\nCampus: Palahipatti Main Desk par 9:00 AM se 5:00 PM.`
+      reply: `✨ [L.C.C. Smart Bot - Admission Procedure 2026–27]\n\n🎯 Admissions Open!\n1. Upar "Send Query" tab me apni details bhejein ya course me "Enroll Now" dabayein.\n2. UPI QR ya Campus Desk se fee confirm karein.\n3. Campus Visit: ${contactAddress} (Helpline: ${contactPhone}).`
     };
   }
 
   if (q.includes('timing') || q.includes('time') || q.includes('samay') || q.includes('kab chalta')) {
     return {
       type: 'counseling',
-      reply: `✨ [L.C.C. AI Study Assistant - Batch Timings]\n\n• 🌅 Morning: 6:30 AM – 11:30 AM (School & Intermediate)\n• 🌇 Evening: 3:30 PM – 7:30 PM (Classes 6–10 & DCA Lab)\n• 💻 Computer Lab: 8:00 AM – 6:00 PM flexible slots.`
+      reply: `✨ [L.C.C. Smart Bot - Batch Timings]\n\n• 🌅 Morning: 6:30 AM – 11:30 AM (School & Board Batches)\n• 🌇 Evening: 3:30 PM – 7:30 PM (Foundation & DCA Lab)\n• 💻 Computer Lab: Flexible practical slots.`
     };
   }
 
   if (q.includes('location') || q.includes('address') || q.includes('kahan hai') || q.includes('campus') || q.includes('branch')) {
     return {
       type: 'counseling',
-      reply: `✨ [L.C.C. AI Study Assistant - Campuses]\n\n1. 🏢 Palahipatti Main Campus (Head Office): Sindhora Road, Near Union Bank, Palahipatti, Varanasi. Helpline: +91 9250703092\n2. 🏢 Sindhora Market Branch\n3. 🏢 Babatpur City Center`
+      reply: `✨ [L.C.C. Smart Bot - Campuses]\n\n1. 🏢 Main Campus: ${contactAddress}\n2. 🏢 Sindhora Market Branch\n3. 🏢 Babatpur City Center\n📞 Helpline: ${contactPhone}`
     };
   }
 
@@ -675,6 +706,6 @@ export const solveAcademicQuery = (query: string): AgentResponse => {
   // ══════════════════════════════════════════════
   return {
     type: 'general',
-    reply: `✨ [L.C.C. AI Study Assistant]\n\nAapka sawal mil gaya! Hum turant madad karenge:\n\n1. 🗣️ Spoken English & Sentence Translations (jaise: 'mujhe pani chahiye in english' ya 'self introduction')\n2. 📐 Math & Calculations (jaise: '23833827272+3838-272727272×733873', 'table of 17', 'lcm of 12 and 18', '2x + 5 = 25')\n3. 📚 English Grammar (Verbs, Tenses, Active/Passive Voice, Prepositions)\n4. 🔬 Science, SST & Computer DCA\n\nApna sawal likhein, hum step-by-step answer denge!`
+    reply: `✨ [L.C.C. Smart Bot Assistant]\n\nAapka sawal mil gaya! Main in sab me turant madad kar sakta hoon:\n\n1. 📚 Courses, Fees, Admission & Android APKs\n2. 📩 Seedha Counseling Query / Callback bhejna ("Send Query" tab use karein)\n3. 💬 Public Comment / Review post karna\n4. 🗣️ Spoken English, Grammar, 📐 Math Calculations & 🔬 Science / Computer DCA doubts\n\nApna sawal poochein ya "Send Query" par jaakar apna mobile number aur message bhejein!`
   };
 };

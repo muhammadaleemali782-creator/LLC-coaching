@@ -15,14 +15,16 @@ export const AdmissionSection: React.FC = () => {
   });
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.studentName || !formData.phone) {
       showToast('Please fill student name and contact number.', 'warning');
       return;
     }
-    submitAdmissionInquiry(formData);
-    setIsSubmitted(true);
+    const ok = await submitAdmissionInquiry(formData);
+    if (ok) {
+      setIsSubmitted(true);
+    }
   };
 
   const handleWhatsApp = () => {
