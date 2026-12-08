@@ -8,6 +8,7 @@ export const ScreenProtectionGuard: React.FC = () => {
   const [isBlackout, setIsBlackout] = useState(false);
   const [isWindowBlurred, setIsWindowBlurred] = useState(false);
   const blackoutTimerRef = useRef<number | null>(null);
+  const activePointersRef = useRef<Set<number>>(new Set());
 
   // Enabled by default across web + Student/Staff APKs unless Admin explicitly disables it; Admin session is exempt
   const isProtectionActive = websiteSettings?.enableScreenshotProtection !== false && !isAdminAuthenticated;
@@ -87,11 +88,22 @@ export const ScreenProtectionGuard: React.FC = () => {
       }
     };
 
-    // 2. Mobile 3-finger screenshot gesture detection (MIUI/OneUI/OxygenOS/ColorOS)
+    // 2. Mobile 3-finger screenshot gesture detection (TouchEvent + PointerEvent tracking)
     const handleTouchDetect = (e: TouchEvent) => {
       if (e.touches && e.touches.length >= 3) {
         triggerBlackout('Multi-finger screenshot gesture blocked!');
       }
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      activePointersRef.current.add(e.pointerId);
+      if (activePointersRef.current.size >= 3) {
+        triggerBlackout('Multi-finger capture gesture blocked!');
+      }
+    };
+
+    const handlePointerClear = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
     };
 
     // 3. Native Android 14+ ScreenCaptureCallback bridge event
@@ -131,6 +143,9 @@ export const ScreenProtectionGuard: React.FC = () => {
     window.addEventListener('keyup', handleKeyUp, true);
     window.addEventListener('touchstart', handleTouchDetect, { capture: true, passive: true });
     window.addEventListener('touchmove', handleTouchDetect, { capture: true, passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, { capture: true, passive: true });
+    window.addEventListener('pointerup', handlePointerClear, { capture: true, passive: true });
+    window.addEventListener('pointercancel', handlePointerClear, { capture: true, passive: true });
     window.addEventListener('lcc-screenshot-attempt', handleNativeCapture);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
@@ -145,10 +160,14 @@ export const ScreenProtectionGuard: React.FC = () => {
       if (blackoutTimerRef.current) {
         window.clearTimeout(blackoutTimerRef.current);
       }
+      activePointersRef.current.clear();
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('keyup', handleKeyUp, true);
       window.removeEventListener('touchstart', handleTouchDetect, true);
       window.removeEventListener('touchmove', handleTouchDetect, true);
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('pointerup', handlePointerClear, true);
+      window.removeEventListener('pointercancel', handlePointerClear, true);
       window.removeEventListener('lcc-screenshot-attempt', handleNativeCapture);
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('focus', handleFocus);
@@ -178,7 +197,7 @@ export const ScreenProtectionGuard: React.FC = () => {
       {!isBlackout && !isWindowBlurred && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[9990] pointer-events-none select-none overflow-hidden opacity-[0.035] flex flex-wrap items-center justify-around gap-16 rotate-[-22deg] scale-125"
+          className="fixed inset-0 z-[9990] pointer-events-none select-none overflow-hidden opacity-[0.06] flex flex-wrap items-center justify-around gap-16 rotate-[-22deg] scale-125"
         >
           {[0, 1, 2, 3, 4, 5].map(idx => (
             <span key={idx} className="text-[11px] font-black tracking-widest text-slate-900 dark:text-white whitespace-nowrap uppercase">
