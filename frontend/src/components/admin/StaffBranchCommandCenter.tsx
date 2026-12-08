@@ -25,10 +25,12 @@ import {
   X,
   Send,
   BookOpen,
-  Trash2
+  Trash2,
+  XCircle
 } from 'lucide-react';
-import { StaffMember } from '../../types';
+import { StaffMember, StaffLeave } from '../../types';
 import { AdminSkeleton } from '../common/AdminSkeleton';
+import { StaffLeaveCalendar } from '../staff/StaffLeaveCalendar';
 
 const COACHING_BRANCHES = [
   'All Branches',
@@ -44,11 +46,18 @@ export const StaffBranchCommandCenter: React.FC = () => {
     branchAdmissions,
     teacherTasks,
     studentAttendanceRecords,
+    staffLeaves,
+    holidays,
     adminCreateTeacher,
     adminUpdateTeacher,
     adminDeleteTeacher,
     adminResetTeacherPassword,
     assignTaskToTeacher,
+    applyStaffLeave,
+    reviewStaffLeave,
+    deleteStaffLeave,
+    addHoliday,
+    deleteHoliday,
     refreshStaffData,
     isAdminDataLoading,
     showToast,
@@ -105,6 +114,67 @@ export const StaffBranchCommandCenter: React.FC = () => {
 
   // Today's date string
   const todayStr = new Date().toISOString().split('T')[0];
+
+  // Admin Leave & Adjustment / Substitute controls state
+  const [adminLeaveTeacherId, setAdminLeaveTeacherId] = useState('');
+  const [adminLeaveStart, setAdminLeaveStart] = useState(todayStr);
+  const [adminLeaveEnd, setAdminLeaveEnd] = useState(todayStr);
+  const [adminLeaveType, setAdminLeaveType] = useState<'Absent' | 'On Leave' | 'Emergency Off'>('On Leave');
+  const [adminLeaveSubId, setAdminLeaveSubId] = useState('');
+  const [adminLeaveReason, setAdminLeaveReason] = useState('');
+  const [isSavingAdminLeave, setIsSavingAdminLeave] = useState(false);
+  const [leaveSubPick, setLeaveSubPick] = useState<Record<string, { id: string; name: string }>>({});
+  const [leaveReviewBusyId, setLeaveReviewBusyId] = useState<string | null>(null);
+
+  const pendingLeaves = staffLeaves.filter(l => l.status === 'Pending');
+
+  const resolveSubChoice = (subId: string) => {
+    if (subId === 'director-cover') return { id: 'director-cover', name: `Director ${directorDisplayName}` };
+    const found = staffList.find(s => s.id === subId);
+    return found ? { id: found.id, name: found.name } : { id: '', name: '' };
+  };
+
+  const handleAdminCreateLeave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetTeacher = staffList.find(s => s.id === adminLeaveTeacherId);
+    if (!targetTeacher || !adminLeaveReason.trim()) {
+      showToast('Select a teacher and enter reason.', 'warning');
+      return;
+    }
+    const sub = resolveSubChoice(adminLeaveSubId);
+    setIsSavingAdminLeave(true);
+    const ok = await applyStaffLeave({
+      staffId: targetTeacher.id,
+      staffName: targetTeacher.name,
+      staffEmail: targetTeacher.email,
+      branch: targetTeacher.branch,
+      startDate: adminLeaveStart,
+      endDate: adminLeaveEnd >= adminLeaveStart ? adminLeaveEnd : adminLeaveStart,
+      leaveType: adminLeaveType,
+      reason: adminLeaveReason.trim(),
+      substituteStaffId: sub.id,
+      substituteStaffName: sub.name,
+      status: 'Approved'
+    });
+    setIsSavingAdminLeave(false);
+    if (ok) {
+      setAdminLeaveReason('');
+      setAdminLeaveSubId('');
+    }
+  };
+
+  const handleQuickReviewLeave = async (leave: StaffLeave, status: 'Approved' | 'Rejected') => {
+    const picked = leaveSubPick[leave.id];
+    const subId = picked ? picked.id : (leave.substituteStaffId || '');
+    const subName = picked ? picked.name : (leave.substituteStaffName || '');
+    setLeaveReviewBusyId(leave.id);
+    await reviewStaffLeave(leave.id, {
+      status,
+      substituteStaffId: subId,
+      substituteStaffName: subName
+    });
+    setLeaveReviewBusyId(null);
+  };
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -601,13 +671,19 @@ export const StaffBranchCommandCenter: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveSubTab('leave-reasons')}
-          className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center gap-1.5 ${
             activeSubTab === 'leave-reasons'
               ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/20'
               : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
           }`}
         >
-          3. Absence & Leave Log ({leaveReasonsLog.length})
+          <Calendar className="w-4 h-4" />
+          <span>3. Absence, Leaves &amp; Calendar ({leaveReasonsLog.length + staffLeaves.length})</span>
+          {pendingLeaves.length > 0 && (
+            <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full">
+              {pendingLeaves.length} Pending
+            </span>
+          )}
         </button>
       </div>
 
@@ -917,57 +993,227 @@ export const StaffBranchCommandCenter: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW 3: LEAVE & ABSENCE AUDIT LOG */}
+      {/* VIEW 3: ABSENCE, LEAVE APPROVALS, SUBSTITUTES & SHARED CALENDAR */}
       {activeSubTab === 'leave-reasons' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6">
-          <div>
-            <h2 className="text-xl font-black text-white">Faculty Absence & Leave Log</h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Direct oversight of reasons for absence submitted by teachers.
-            </p>
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-black text-white">Faculty Absence, Substitutes &amp; Holiday Calendar</h2>
+              <p className="text-xs text-slate-400 mt-1">
+                Approve/Reject teacher leave requests, assign substitute faculty, log absence adjustments, and publish future coaching holidays.
+              </p>
+            </div>
           </div>
 
-          {leaveReasonsLog.length === 0 ? (
-            <div className="text-center py-16 bg-slate-950/40 rounded-2xl border border-slate-800/80">
-              <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto mb-3" />
-              <p className="text-sm font-bold text-white">All Faculty Members Present!</p>
-              <p className="text-xs text-slate-400 mt-1">No teacher has reported absence or leave today.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {leaveReasonsLog.map(staff => (
-                <div key={staff.id} className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-white text-base">{staff.name}</p>
-                      <p className="text-xs text-slate-400">{staff.designation} • {staff.branch}</p>
+          {/* Pending Leave Requests Queue (Approve / Reject + Assign Substitute) */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-black uppercase tracking-wider text-amber-300 flex items-center gap-2">
+              <BadgeAlert className="w-4 h-4" />
+              <span>Pending Teacher Leave &amp; Absence Requests ({pendingLeaves.length})</span>
+            </h3>
+
+            {pendingLeaves.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-950/50 border border-slate-800 text-xs text-slate-400">
+                No pending leave requests awaiting approval right now.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {pendingLeaves.map(leave => {
+                  const chosenSubId = leaveSubPick[leave.id]?.id ?? (leave.substituteStaffId || '');
+                  const subCandidates = staffList.filter(s => s.id !== leave.staffId);
+                  return (
+                    <div key={leave.id} className="bg-slate-950/80 border border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-black text-white text-sm">{leave.staffName}</p>
+                          <p className="text-[11px] text-slate-400">
+                            {leave.branch} • {leave.startDate}{leave.endDate !== leave.startDate ? ` to ${leave.endDate}` : ''}
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-800 uppercase">
+                          {leave.leaveType} • Pending
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-slate-200 bg-slate-900 p-3 rounded-xl border border-slate-800 italic">
+                        &ldquo;{leave.reason}&rdquo;
+                      </p>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                          Assign Substitute Teacher (Unke Substitute Me Kaun Rahega)
+                        </label>
+                        <select
+                          value={chosenSubId}
+                          onChange={e => {
+                            const sub = resolveSubChoice(e.target.value);
+                            setLeaveSubPick(prev => ({ ...prev, [leave.id]: sub }));
+                          }}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+                        >
+                          <option value="">-- Select Substitute Faculty --</option>
+                          <option value="director-cover">Director {directorDisplayName} (Cover)</option>
+                          {subCandidates.map(s => (
+                            <option key={s.id} value={s.id}>
+                              {s.name} ({s.designation || 'Faculty'})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={leaveReviewBusyId === leave.id}
+                          onClick={() => handleQuickReviewLeave(leave, 'Approved')}
+                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Approve Leave</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={leaveReviewBusyId === leave.id}
+                          onClick={() => handleQuickReviewLeave(leave, 'Rejected')}
+                          className="flex-1 py-2 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          <span>Reject</span>
+                        </button>
+                      </div>
                     </div>
-                    <span
-                      className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
-                        staff.todayStatus === 'On Leave'
-                          ? 'bg-amber-950 text-amber-400 border border-amber-800'
-                          : 'bg-rose-950 text-rose-400 border border-rose-800'
-                      }`}
-                    >
-                      {staff.todayStatus}
-                    </span>
-                  </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
-                  <div className="bg-slate-900 p-3.5 rounded-xl border border-slate-800">
-                    <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">
-                      Documented Reason:
-                    </p>
-                    <p className="text-sm text-slate-200 mt-1 italic font-medium leading-relaxed">
-                      &ldquo;{staff.todayReason || 'No reason provided'}&rdquo;
-                    </p>
-                  </div>
+          {/* Director Quick Log: Mark Any Teacher Off / Adjust & Assign Substitute */}
+          <form
+            onSubmit={handleAdminCreateLeave}
+            className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3"
+          >
+            <h3 className="text-xs font-black uppercase tracking-wider text-primary-300">
+              Admin Adjustment: Record Teacher Off &amp; Assign Substitute
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <select
+                required
+                value={adminLeaveTeacherId}
+                onChange={e => setAdminLeaveTeacherId(e.target.value)}
+                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+              >
+                <option value="">-- Select Teacher * --</option>
+                {staffList.map(s => (
+                  <option key={s.id} value={s.id}>{s.name} ({s.branch})</option>
+                ))}
+              </select>
 
-                  <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800/60">
-                    <span>📞 {staff.phone || 'Phone on file'}</span>
-                    <span>Date: {todayStr}</span>
+              <select
+                value={adminLeaveType}
+                onChange={e => setAdminLeaveType(e.target.value as any)}
+                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+              >
+                <option value="On Leave">On Leave (Approved)</option>
+                <option value="Absent">Absent (Off Duty)</option>
+                <option value="Emergency Off">Emergency Off</option>
+              </select>
+
+              <input
+                type="date"
+                required
+                value={adminLeaveStart}
+                onChange={e => {
+                  setAdminLeaveStart(e.target.value);
+                  if (adminLeaveEnd < e.target.value) setAdminLeaveEnd(e.target.value);
+                }}
+                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+              />
+
+              <input
+                type="date"
+                value={adminLeaveEnd}
+                min={adminLeaveStart}
+                onChange={e => setAdminLeaveEnd(e.target.value)}
+                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+              />
+
+              <select
+                value={adminLeaveSubId}
+                onChange={e => setAdminLeaveSubId(e.target.value)}
+                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+              >
+                <option value="">-- Substitute Teacher --</option>
+                <option value="director-cover">Director {directorDisplayName} (Cover)</option>
+                {staffList
+                  .filter(s => s.id !== adminLeaveTeacherId)
+                  .map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+              </select>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                required
+                value={adminLeaveReason}
+                onChange={e => setAdminLeaveReason(e.target.value)}
+                placeholder="Reason / batch arrangement note *"
+                className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-primary-500"
+              />
+              <button
+                type="submit"
+                disabled={isSavingAdminLeave}
+                className="px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+              >
+                {isSavingAdminLeave ? 'Saving...' : 'Save & Approve Leave'}
+              </button>
+            </div>
+          </form>
+
+          {/* Shared Calendar + Future Holidays & Daily Coverage */}
+          <StaffLeaveCalendar
+            mode="admin"
+            staffList={staffList}
+            staffLeaves={staffLeaves}
+            staffAttendance={staffAttendance}
+            holidays={holidays}
+            branches={allKnownBranches}
+            onAddHoliday={addHoliday}
+            onDeleteHoliday={deleteHoliday}
+            onReviewLeave={reviewStaffLeave}
+            onDeleteLeave={deleteStaffLeave}
+          />
+
+          {/* Today's Live Marked Absence Log */}
+          {leaveReasonsLog.length > 0 && (
+            <div className="space-y-3 pt-4 border-t border-slate-800">
+              <h3 className="text-sm font-black uppercase tracking-wider text-rose-300">
+                Today&apos;s Absence &amp; Leave Check-In Log ({leaveReasonsLog.length})
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {leaveReasonsLog.map(staff => (
+                  <div key={staff.id} className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-bold text-white text-base">{staff.name}</p>
+                        <p className="text-xs text-slate-400">{staff.designation} • {staff.branch}</p>
+                      </div>
+                      <span
+                        className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
+                          staff.todayStatus === 'On Leave'
+                            ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                            : 'bg-rose-950 text-rose-400 border border-rose-800'
+                        }`}
+                      >
+                        {staff.todayStatus}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-200 italic">&ldquo;{staff.todayReason || 'No reason provided'}&rdquo;</p>
+                    <p className="text-[11px] text-slate-400">📞 {staff.phone || 'Phone on file'} • Date: {todayStr}</p>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </div>

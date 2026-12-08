@@ -14,7 +14,14 @@ import {
   getStudentAttendance,
   markStudentAttendance,
   updateStaff,
-  deleteStaff
+  deleteStaff,
+  getStaffLeaves,
+  createStaffLeave,
+  reviewStaffLeave,
+  deleteStaffLeave,
+  getHolidays,
+  createHoliday,
+  deleteHoliday
 } from '../controllers/staffController.js';
 import { requireAdmin, requireStaffOrAdmin } from '../middleware/authMiddleware.js';
 
@@ -46,5 +53,15 @@ router.post('/tasks/report', requireStaffOrAdmin, submitTeacherTaskReport);
 // Student Daily Attendance & Leaves
 router.get('/student-attendance', requireStaffOrAdmin, getStudentAttendance);
 router.post('/student-attendance', requireStaffOrAdmin, markStudentAttendance);
+
+// Teacher Leaves, Substitutes & Holiday Calendar
+router.get('/leaves', requireStaffOrAdmin, getStaffLeaves);
+router.post('/leaves', requireStaffOrAdmin, createStaffLeave);
+router.patch('/leaves/:id', requireAdmin, reviewStaffLeave);
+router.delete('/leaves/:id', requireStaffOrAdmin, deleteStaffLeave);
+
+router.get('/holidays', getHolidays);
+router.post('/holidays', requireAdmin, createHoliday);
+router.delete('/holidays/:id', requireAdmin, deleteHoliday);
 
 export default router;

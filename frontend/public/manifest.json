@@ -1,0 +1,21 @@
+{
+  "name": "Learning Coaching Center (L.C.C.)",
+  "short_name": "L.C.C. Portal",
+  "description": "Learning Coaching Center Varanasi - Student, Staff & Director Portal",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0B3B95",
+  "theme_color": "#0B3B95",
+  "icons": [
+    {
+      "src": "./logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "./logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

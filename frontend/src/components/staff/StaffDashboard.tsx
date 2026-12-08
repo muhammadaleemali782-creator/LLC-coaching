@@ -26,6 +26,7 @@ import {
   ArrowLeft,
   FileText
 } from 'lucide-react';
+import { StaffLeaveCalendar } from './StaffLeaveCalendar';
 
 const COACHING_BRANCHES = [
   'Palahipatti Main Campus (Sindhora Rd)',
@@ -40,6 +41,7 @@ interface StaffDashboardProps {
 export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = false }) => {
   const {
     currentStaff,
+    staffList,
     loginStaff,
     logoutStaff,
     markStaffAttendance,
@@ -48,6 +50,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
     staffAttendance,
     teacherTasks,
     studentAttendanceRecords,
+    staffLeaves,
+    holidays,
+    applyStaffLeave,
+    deleteStaffLeave,
     submitTeacherWorkReport,
     markBatchStudentAttendance,
     showToast,
@@ -61,12 +67,21 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Active dashboard tab
-  const [activeTab, setActiveTab] = useState<'attendance' | 'student-attendance' | 'tasks' | 'admission' | 'my-records'>('attendance');
+  const [activeTab, setActiveTab] = useState<'attendance' | 'student-attendance' | 'tasks' | 'admission' | 'my-records' | 'leaves-calendar'>('attendance');
 
   // Teacher self-attendance form state
   const [attStatus, setAttStatus] = useState<'Present' | 'Absent' | 'On Leave'>('Present');
   const [attReason, setAttReason] = useState('');
+  const [attSubId, setAttSubId] = useState('');
   const [isSubmittingAtt, setIsSubmittingAtt] = useState(false);
+
+  // Leave request & future calendar form state
+  const [leaveStart, setLeaveStart] = useState(() => new Date().toISOString().split('T')[0]);
+  const [leaveEnd, setLeaveEnd] = useState(() => new Date().toISOString().split('T')[0]);
+  const [leaveType, setLeaveType] = useState<'On Leave' | 'Absent' | 'Emergency Off'>('On Leave');
+  const [leaveSubId, setLeaveSubId] = useState('');
+  const [leaveReason, setLeaveReason] = useState('');
+  const [isApplyingLeave, setIsApplyingLeave] = useState(false);
 
   // Student Attendance tab state
   const todayStr = new Date().toISOString().split('T')[0];
@@ -114,6 +129,15 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
 
 
 
+  const resolveColleagueSub = (subId: string) => {
+    if (!subId) return { id: '', name: '' };
+    if (subId === 'director-cover') {
+      return { id: 'director-cover', name: `Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}` };
+    }
+    const found = staffList.find(s => s.id === subId);
+    return found ? { id: found.id, name: found.name } : { id: '', name: '' };
+  };
+
   // Handle marking self attendance
   const handleAttendanceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,11 +146,37 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
       return;
     }
     setIsSubmittingAtt(true);
-    const success = await markStaffAttendance(attStatus, attReason);
+    const sub = resolveColleagueSub(attSubId);
+    const success = await markStaffAttendance(attStatus, attReason, sub);
     if (success) {
       setAttReason('');
+      setAttSubId('');
     }
     setIsSubmittingAtt(false);
+  };
+
+  // Handle future/today leave request submit
+  const handleApplyLeaveSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leaveStart || !leaveReason.trim()) {
+      showToast('Please select leave date and enter reason.', 'warning');
+      return;
+    }
+    setIsApplyingLeave(true);
+    const sub = resolveColleagueSub(leaveSubId);
+    const ok = await applyStaffLeave({
+      startDate: leaveStart,
+      endDate: leaveEnd >= leaveStart ? leaveEnd : leaveStart,
+      leaveType,
+      reason: leaveReason.trim(),
+      substituteStaffId: sub.id,
+      substituteStaffName: sub.name
+    });
+    setIsApplyingLeave(false);
+    if (ok) {
+      setLeaveReason('');
+      setLeaveSubId('');
+    }
   };
 
   // Students list for this teacher
@@ -495,6 +545,20 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
             <Users className="w-4 h-4" />
             <span>5. My Students Directory ({myRecords.length})</span>
           </button>
+
+          <button
+            type="button"
+            id="btn-staff-leaves-calendar"
+            onClick={() => setActiveTab('leaves-calendar')}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'leaves-calendar'
+                ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/20'
+                : 'bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>6. Leaves &amp; Holiday Calendar ({holidays.length + staffLeaves.length})</span>
+          </button>
         </div>
 
         {/* TAB 1: TEACHER SELF ATTENDANCE */}
@@ -601,19 +665,41 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
                 </div>
 
                 {(attStatus === 'On Leave' || attStatus === 'Absent') && (
-                  <div className="bg-slate-950/60 p-4 rounded-2xl border border-amber-500/30">
-                    <label className="block text-xs font-bold text-amber-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                      <BadgeAlert className="w-4 h-4" />
-                      Reason for Absence / Leave (Mandatory) *
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={attReason}
-                      onChange={e => setAttReason(e.target.value)}
-                      placeholder="e.g. Due to viral fever, attending family obligation, traveling for medical appointment..."
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
-                      required
-                    />
+                  <div className="bg-slate-950/60 p-4 rounded-2xl border border-amber-500/30 space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-amber-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <BadgeAlert className="w-4 h-4" />
+                        Reason for Absence / Leave (Mandatory) *
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={attReason}
+                        onChange={e => setAttReason(e.target.value)}
+                        placeholder="e.g. Due to viral fever, attending family obligation, traveling for medical appointment..."
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                        Suggested Substitute Teacher (Optional)
+                      </label>
+                      <select
+                        value={attSubId}
+                        onChange={e => setAttSubId(e.target.value)}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                      >
+                        <option value="">-- Let Admin Assign Substitute --</option>
+                        <option value="director-cover">Director {websiteSettings?.directorName || 'Aman Singh Gautam'}</option>
+                        {staffList
+                          .filter(s => currentStaff && s.id !== currentStaff.id)
+                          .map(s => (
+                            <option key={s.id} value={s.id}>
+                              {s.name} ({s.designation || 'Faculty'})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
                   </div>
                 )}
 
@@ -1298,6 +1384,181 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 6: LEAVES, SUBSTITUTES & SHARED HOLIDAY CALENDAR */}
+        {activeTab === 'leaves-calendar' && (
+          <div className="space-y-8">
+            {/* Apply for Leave / Future Off Request */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleApplyLeaveSubmit}
+                id="staff-apply-leave-form"
+                className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-7 space-y-4"
+              >
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 bg-amber-950/70 px-2.5 py-1 rounded-full border border-amber-800">
+                    Apply Leave / Future Off
+                  </span>
+                  <h2 className="text-lg font-black text-white mt-2">Request Leave or Report Absence</h2>
+                  <p className="text-xs text-slate-400">
+                    Submit dates &amp; optional substitute preference. Admin will review and Approve/Reject.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-300 uppercase mb-1">Leave Type</label>
+                    <select
+                      value={leaveType}
+                      onChange={e => setLeaveType(e.target.value as any)}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+                    >
+                      <option value="On Leave">On Leave (Planned)</option>
+                      <option value="Absent">Absent (Off Duty)</option>
+                      <option value="Emergency Off">Emergency Off</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-300 uppercase mb-1">From Date *</label>
+                    <input
+                      id="staff-leave-start"
+                      type="date"
+                      required
+                      value={leaveStart}
+                      onChange={e => {
+                        setLeaveStart(e.target.value);
+                        if (leaveEnd < e.target.value) setLeaveEnd(e.target.value);
+                      }}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-300 uppercase mb-1">To Date</label>
+                    <input
+                      id="staff-leave-end"
+                      type="date"
+                      value={leaveEnd}
+                      min={leaveStart}
+                      onChange={e => setLeaveEnd(e.target.value)}
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-300 uppercase mb-1">
+                    Suggested Substitute Teacher (Optional)
+                  </label>
+                  <select
+                    value={leaveSubId}
+                    onChange={e => setLeaveSubId(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-primary-500"
+                  >
+                    <option value="">-- Admin Will Assign Substitute --</option>
+                    <option value="director-cover">Director {websiteSettings?.directorName || 'Aman Singh Gautam'}</option>
+                    {staffList
+                      .filter(s => currentStaff && s.id !== currentStaff.id)
+                      .map(s => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.designation || 'Faculty'})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-300 uppercase mb-1">Reason for Leave *</label>
+                  <textarea
+                    id="staff-leave-reason"
+                    rows={2}
+                    required
+                    value={leaveReason}
+                    onChange={e => setLeaveReason(e.target.value)}
+                    placeholder="e.g. Family function, medical checkup, or urgent personal work..."
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-primary-500"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  id="btn-submit-staff-leave"
+                  disabled={isApplyingLeave}
+                  className="w-full py-3 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-md disabled:opacity-50 cursor-pointer"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>{isApplyingLeave ? 'Submitting Request...' : 'Submit Leave Request'}</span>
+                </button>
+              </form>
+
+              {/* My Submitted Leave Requests & Approval Status */}
+              <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+                <h3 className="text-base font-black text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-primary-400" />
+                  <span>My Leave Requests &amp; Approvals</span>
+                </h3>
+                {(() => {
+                  const myLeaves = staffLeaves.filter(l => currentStaff && (l.staffId === currentStaff.id || l.staffEmail === currentStaff.email));
+                  if (myLeaves.length === 0) {
+                    return <p className="text-xs text-slate-400 py-6 text-center">No leave requests submitted yet.</p>;
+                  }
+                  return (
+                    <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                      {myLeaves.map(l => (
+                        <div key={l.id} className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-white">
+                              {l.startDate}{l.endDate !== l.startDate ? ` to ${l.endDate}` : ''}
+                            </span>
+                            <span
+                              className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                                l.status === 'Approved'
+                                  ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                                  : l.status === 'Rejected'
+                                  ? 'bg-rose-950 text-rose-400 border border-rose-800'
+                                  : 'bg-amber-950 text-amber-400 border border-amber-800'
+                              }`}
+                            >
+                              {l.status}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-300 italic">&ldquo;{l.reason}&rdquo;</p>
+                          <div className="flex items-center justify-between text-[11px] text-slate-400">
+                            <span>
+                              Substitute: <strong className="text-emerald-300">{l.substituteStaffName || 'Awaiting Admin'}</strong>
+                            </span>
+                            {l.status === 'Pending' && (
+                              <button
+                                type="button"
+                                onClick={() => deleteStaffLeave(l.id)}
+                                className="text-rose-400 hover:text-rose-300 font-bold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {/* Shared Faculty Leave & Holiday Calendar (shows all colleague leaves & holidays) */}
+            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8">
+              <StaffLeaveCalendar
+                mode="staff"
+                staffList={staffList}
+                staffLeaves={staffLeaves}
+                staffAttendance={staffAttendance}
+                holidays={holidays}
+                branches={COACHING_BRANCHES}
+                currentStaffId={currentStaff.id}
+                onDeleteLeave={deleteStaffLeave}
+              />
+            </div>
           </div>
         )}
       </div>

@@ -298,7 +298,39 @@ export interface StaffAttendance {
   date: string;
   status: 'Present' | 'Absent' | 'On Leave';
   reason?: string;
+  substituteStaffId?: string;
+  substituteStaffName?: string;
   checkInTime?: string;
+  createdAt?: string;
+}
+
+export interface StaffLeave {
+  id: string;
+  staffId: string;
+  staffName: string;
+  staffEmail?: string;
+  branch: string;
+  startDate: string;
+  endDate: string;
+  leaveType: 'Absent' | 'On Leave' | 'Emergency Off';
+  reason: string;
+  substituteStaffId?: string;
+  substituteStaffName?: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  adminNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt?: string;
+}
+
+export interface Holiday {
+  id: string;
+  date: string;
+  endDate?: string;
+  title: string;
+  type: 'Holiday' | 'Half Day' | 'Exam Off';
+  branch: string;
+  createdBy?: string;
   createdAt?: string;
 }
 

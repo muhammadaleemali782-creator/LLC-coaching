@@ -368,10 +368,35 @@ export const api = {
       const q = new URLSearchParams(params as any).toString();
       return request<{ success: boolean; data: any[] }>(`/staff/attendance${q ? `?${q}` : ''}`);
     },
-    markAttendance: (body: { staffId: string; staffName?: string; staffEmail?: string; branch?: string; date?: string; status: string; reason?: string; checkInTime?: string }) =>
+    markAttendance: (body: { staffId: string; staffName?: string; staffEmail?: string; branch?: string; date?: string; status: string; reason?: string; substituteStaffId?: string; substituteStaffName?: string; checkInTime?: string }) =>
       request<{ success: boolean; message: string; data: any }>('/staff/attendance', {
         method: 'POST',
         body: JSON.stringify(body)
+      }),
+    getLeaves: () => request<{ success: boolean; data: any[] }>('/staff/leaves'),
+    createLeave: (body: { staffId: string; staffName?: string; staffEmail?: string; branch?: string; startDate: string; endDate?: string; leaveType?: string; reason: string; substituteStaffId?: string; substituteStaffName?: string; status?: string }) =>
+      request<{ success: boolean; message: string; data: any }>('/staff/leaves', {
+        method: 'POST',
+        body: JSON.stringify(body)
+      }),
+    reviewLeave: (id: string, body: { status?: string; substituteStaffId?: string; substituteStaffName?: string; adminNote?: string }) =>
+      request<{ success: boolean; message: string; data: any }>(`/staff/leaves/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body)
+      }),
+    deleteLeave: (id: string) =>
+      request<{ success: boolean; message: string }>(`/staff/leaves/${id}`, {
+        method: 'DELETE'
+      }),
+    getHolidays: () => request<{ success: boolean; data: any[] }>('/staff/holidays'),
+    createHoliday: (body: { date: string; endDate?: string; title: string; type?: string; branch?: string }) =>
+      request<{ success: boolean; message: string; data: any }>('/staff/holidays', {
+        method: 'POST',
+        body: JSON.stringify(body)
+      }),
+    deleteHoliday: (id: string) =>
+      request<{ success: boolean; message: string }>(`/staff/holidays/${id}`, {
+        method: 'DELETE'
       }),
     getAdmissions: (params?: { branch?: string; teacherId?: string; type?: string }) => {
       const q = new URLSearchParams(params as any).toString();

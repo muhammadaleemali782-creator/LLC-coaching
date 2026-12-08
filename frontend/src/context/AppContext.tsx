@@ -21,7 +21,9 @@ import {
   BranchAdmission,
   StaffDashboardStats,
   TeacherTask,
-  StudentDailyAttendance
+  StudentDailyAttendance,
+  StaffLeave,
+  Holiday
 } from '../types';
 import { AppLanguage } from '../utils/i18n';
 import {
@@ -184,9 +186,16 @@ export interface AppContextType {
   staffStats: StaffDashboardStats | null;
   teacherTasks: TeacherTask[];
   studentAttendanceRecords: StudentDailyAttendance[];
+  staffLeaves: StaffLeave[];
+  holidays: Holiday[];
   loginStaff: (email: string, pass: string) => Promise<boolean>;
   logoutStaff: () => void;
-  markStaffAttendance: (status: 'Present' | 'Absent' | 'On Leave', reason?: string) => Promise<boolean>;
+  markStaffAttendance: (status: 'Present' | 'Absent' | 'On Leave', reason?: string, substitute?: { id?: string; name?: string }) => Promise<boolean>;
+  applyStaffLeave: (leaveData: { staffId?: string; staffName?: string; staffEmail?: string; branch?: string; startDate: string; endDate?: string; leaveType: 'Absent' | 'On Leave' | 'Emergency Off'; reason: string; substituteStaffId?: string; substituteStaffName?: string; status?: 'Pending' | 'Approved' | 'Rejected' }) => Promise<boolean>;
+  reviewStaffLeave: (leaveId: string, review: { status?: 'Pending' | 'Approved' | 'Rejected'; substituteStaffId?: string; substituteStaffName?: string; adminNote?: string }) => Promise<boolean>;
+  deleteStaffLeave: (leaveId: string) => Promise<boolean>;
+  addHoliday: (holiday: { date: string; endDate?: string; title: string; type: 'Holiday' | 'Half Day' | 'Exam Off'; branch?: string }) => Promise<boolean>;
+  deleteHoliday: (holidayId: string) => Promise<boolean>;
   registerBranchAdmission: (admission: Omit<BranchAdmission, 'id' | 'createdAt'>) => Promise<boolean>;
   adminCreateTeacher: (teacherData: { name: string; email: string; phone?: string; password: string; branch?: string; designation?: string }) => Promise<boolean>;
   adminUpdateTeacher: (staffId: string, updateData: { name?: string; phone?: string; branch?: string; designation?: string }) => Promise<boolean>;
@@ -526,13 +535,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [staffStats, setStaffStats] = useState<StaffDashboardStats | null>(null);
   const [teacherTasks, setTeacherTasks] = useState<TeacherTask[]>(() => loadSaved('lcc_teacher_tasks', []));
   const [studentAttendanceRecords, setStudentAttendanceRecords] = useState<StudentDailyAttendance[]>(() => loadSaved('lcc_student_attendance', []));
+  const [staffLeaves, setStaffLeaves] = useState<StaffLeave[]>(() => loadSaved('lcc_staff_leaves', []));
+  const [holidays, setHolidays] = useState<Holiday[]>(() => loadSaved('lcc_holidays', []));
 
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [isInitialSyncLoading, setIsInitialSyncLoading] = useState<boolean>(true);
-  const [isAdminDataLoading, setIsAdminDataLoading] = useState<boolean>(() =>
-    Boolean(localStorage.getItem('lcc_admin_token'))
-  );
+  const [isInitialSyncLoading, setIsInitialSyncLoading] = useState<boolean>(() => {
+    try {
+      return !(localStorage.getItem('lcc_courses') && localStorage.getItem('lcc_website_settings'));
+    } catch {
+      return true;
+    }
+  });
+  const [isAdminDataLoading, setIsAdminDataLoading] = useState<boolean>(() => {
+    try {
+      const hasAuth = Boolean(localStorage.getItem('lcc_admin_token'));
+      const hasCache = Boolean(localStorage.getItem('lcc_staff_list') || localStorage.getItem('lcc_students'));
+      return hasAuth && !hasCache;
+    } catch {
+      return false;
+    }
+  });
   const syncGenRef = useRef<number>(0);
+  const lastSyncAtRef = useRef<number>(0);
+
+  // Prevents redundant React re-renders and localStorage writes when server data is unchanged
+  const setIfChanged = <T,>(
+    setter: React.Dispatch<React.SetStateAction<T>>,
+    storageKey: string | null,
+    nextData: T
+  ) => {
+    setter(prev => {
+      try {
+        if (JSON.stringify(prev) === JSON.stringify(nextData)) return prev;
+      } catch {}
+      if (storageKey) saveItem(storageKey, nextData);
+      return nextData;
+    });
+  };
 
   const normalizeStudentUsers = (list: any[]): Student[] => {
     return (list || [])
@@ -586,16 +625,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Initial Fetch from Backend (100% Backend-Controlled Engine)
+  // Initial & Silent Diffed Sync from Backend (No re-renders or skeletons if nothing changed / offline)
   useEffect(() => {
-    const syncBackend = async () => {
+    const syncBackend = async (isBackgroundTrigger = false) => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setIsInitialSyncLoading(false);
+        setIsAdminDataLoading(false);
+        return;
+      }
+      const now = Date.now();
+      if (isBackgroundTrigger && now - lastSyncAtRef.current < 60000) {
+        return;
+      }
+      lastSyncAtRef.current = now;
+
       const gen = ++syncGenRef.current;
       const hasAdminToken = Boolean(localStorage.getItem('lcc_admin_token'));
       const hasStaffOrAdminAuth = Boolean(
         hasAdminToken || (localStorage.getItem('lcc_staff_session') && localStorage.getItem('lcc_auth_token'))
       );
 
-      if (hasStaffOrAdminAuth) {
+      // Only show initial admin skeleton if there is zero cached admin data yet
+      if (!isBackgroundTrigger && hasStaffOrAdminAuth && !localStorage.getItem('lcc_staff_list') && !localStorage.getItem('lcc_students')) {
         setIsAdminDataLoading(true);
       }
 
@@ -636,12 +687,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (gen !== syncGenRef.current) return;
 
         if (txnsRes.status === 'fulfilled' && txnsRes.value && Array.isArray(txnsRes.value.data)) {
-          setTransactions(txnsRes.value.data);
-          saveItem('lcc_transactions', txnsRes.value.data);
+          setIfChanged(setTransactions, 'lcc_transactions', txnsRes.value.data);
         }
         if (adsRes.status === 'fulfilled' && Array.isArray(adsRes.value?.data)) {
-          setAds(adsRes.value.data);
-          saveItem('lcc_ads', adsRes.value.data);
+          setIfChanged(setAds, 'lcc_ads', adsRes.value.data);
         }
         if (pdfsRes.status === 'fulfilled' && Array.isArray(pdfsRes.value?.data)) {
           const fakeIds = ['mat-dca-fund', 'mat-12-phys-electro', 'mat-9-math-geom', 'mat-10-sci-chem', 'mat-10-math-real'];
@@ -659,21 +708,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           const allCandidates = [...cloudPdfs, ...localMaterials, ...INITIAL_STUDY_MATERIALS];
           const merged = deduplicateStudyMaterials(allCandidates.filter(m => !fakeIds.includes(m.id)));
-          setStudyMaterials(merged);
-          saveItem('lcc_study_materials', merged);
+          setIfChanged(setStudyMaterials, 'lcc_study_materials', merged);
         }
         if (vidsRes.status === 'fulfilled' && Array.isArray(vidsRes.value?.data)) {
-          const cloudVids = vidsRes.value.data;
-          setVideos(cloudVids);
-          saveItem('lcc_videos', cloudVids);
+          setIfChanged(setVideos, 'lcc_videos', vidsRes.value.data);
         }
         if (revsRes.status === 'fulfilled' && Array.isArray(revsRes.value?.data)) {
-          setReviews(revsRes.value.data);
-          saveItem('lcc_reviews', revsRes.value.data);
+          setIfChanged(setReviews, 'lcc_reviews', revsRes.value.data);
         }
         if (socsRes.status === 'fulfilled' && Array.isArray(socsRes.value?.data)) {
-          setSocialLinks(socsRes.value.data);
-          saveItem('lcc_social_links', socsRes.value.data);
+          setIfChanged(setSocialLinks, 'lcc_social_links', socsRes.value.data);
         }
         if (setsRes.status === 'fulfilled' && setsRes.value?.data) {
           const cloudSets = setsRes.value.data;
@@ -712,6 +756,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               contactAddress: cloudSets.contactAddress || prev.contactAddress || 'Palahipatti, Varanasi, Sindhora Road — Near Union Bank',
               visualOverrides: allOverrides
             };
+            try {
+              if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+            } catch {}
             saveItem('lcc_website_settings', merged);
             if (merged.visualOverrides) {
               saveItem('lcc_visual_overrides', merged.visualOverrides);
@@ -720,37 +767,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
         }
         if (coursesRes.status === 'fulfilled' && Array.isArray(coursesRes.value?.data)) {
-          setCourses(coursesRes.value.data);
-          saveItem('lcc_courses', coursesRes.value.data);
+          setIfChanged(setCourses, 'lcc_courses', coursesRes.value.data);
         }
         if (notsRes.status === 'fulfilled' && Array.isArray(notsRes.value?.data)) {
-          setNotices(notsRes.value.data);
-          saveItem('lcc_notices', notsRes.value.data);
+          setIfChanged(setNotices, 'lcc_notices', notsRes.value.data);
         }
         if (galRes.status === 'fulfilled' && Array.isArray(galRes.value?.data)) {
-          setGalleryItems(galRes.value.data);
-          saveItem('lcc_gallery', galRes.value.data);
+          setIfChanged(setGalleryItems, 'lcc_gallery', galRes.value.data);
         }
         if (instaRes.status === 'fulfilled' && Array.isArray((instaRes.value as any)?.data)) {
-          setInstagramPosts((instaRes.value as any).data);
-          saveItem('lcc_instagram', (instaRes.value as any).data);
+          setIfChanged(setInstagramPosts, 'lcc_instagram', (instaRes.value as any).data);
         }
         if (sylRes.status === 'fulfilled' && Array.isArray(sylRes.value?.data)) {
-          setSyllabuses(sylRes.value.data);
-          saveItem('lcc_syllabus', sylRes.value.data);
+          setIfChanged(setSyllabuses, 'lcc_syllabus', sylRes.value.data);
         }
         if (inqRes.status === 'fulfilled' && inqRes.value && Array.isArray(inqRes.value.data)) {
-          setInquiries(inqRes.value.data);
-          saveItem('lcc_inquiries', inqRes.value.data);
+          setIfChanged(setInquiries, 'lcc_inquiries', inqRes.value.data);
         }
         if (usersRes.status === 'fulfilled' && usersRes.value && Array.isArray((usersRes.value as any).data)) {
           const registeredStudents = normalizeStudentUsers((usersRes.value as any).data);
-          setStudents(registeredStudents);
-          saveItem('lcc_students', registeredStudents);
+          setIfChanged(setStudents, 'lcc_students', registeredStudents);
         }
         await refreshStaffData();
       } catch (e) {
-        console.log('ℹ️ Running in resilient fallback mode');
+        console.log('ℹ️ Running in offline/cached mode');
       } finally {
         if (gen === syncGenRef.current) {
           setIsInitialSyncLoading(false);
@@ -758,60 +798,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
     };
-    syncBackend();
+    syncBackend(false);
 
-    // Live sync: Whenever user refocuses app or every 30 seconds, pull latest updates from admin
-    const handleSyncTrigger = () => {
-      syncBackend();
-    };
-    window.addEventListener('focus', handleSyncTrigger);
-    window.addEventListener('online', handleSyncTrigger);
-    const syncInterval = setInterval(syncBackend, 30000);
+    // Silent background sync when reconnected or every 2 minutes (only mutates state if data actually changed)
+    const handleFocusSync = () => syncBackend(true);
+    const handleOnlineSync = () => syncBackend(false);
+    window.addEventListener('focus', handleFocusSync);
+    window.addEventListener('online', handleOnlineSync);
+    const syncInterval = setInterval(() => syncBackend(true), 120000);
 
     return () => {
-      window.removeEventListener('focus', handleSyncTrigger);
-      window.removeEventListener('online', handleSyncTrigger);
+      window.removeEventListener('focus', handleFocusSync);
+      window.removeEventListener('online', handleOnlineSync);
       clearInterval(syncInterval);
     };
   }, []);
 
   const refreshStaffData = async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const hasStaffOrAdminAuth = Boolean(
       localStorage.getItem('lcc_admin_token') ||
       (localStorage.getItem('lcc_staff_session') && localStorage.getItem('lcc_auth_token'))
     );
     if (!hasStaffOrAdminAuth) return;
     try {
-      const [listRes, attRes, admRes, statsRes, tasksRes, stAttRes] = await Promise.allSettled([
+      const [listRes, attRes, admRes, statsRes, tasksRes, stAttRes, leavesRes, holsRes] = await Promise.allSettled([
         api.staff.getAll(),
         api.staff.getAttendance(),
         api.staff.getAdmissions(),
         api.staff.getStats(),
         api.staff.getTasks(),
-        api.staff.getStudentAttendance()
+        api.staff.getStudentAttendance(),
+        api.staff.getLeaves(),
+        api.staff.getHolidays()
       ]);
       if (listRes.status === 'fulfilled' && listRes.value?.data) {
-        setStaffList(listRes.value.data);
-        saveItem('lcc_staff_list', listRes.value.data);
+        setIfChanged(setStaffList, 'lcc_staff_list', listRes.value.data);
       }
       if (attRes.status === 'fulfilled' && attRes.value?.data) {
-        setStaffAttendance(attRes.value.data);
-        saveItem('lcc_staff_attendance', attRes.value.data);
+        setIfChanged(setStaffAttendance, 'lcc_staff_attendance', attRes.value.data);
       }
       if (admRes.status === 'fulfilled' && admRes.value?.data) {
-        setBranchAdmissions(admRes.value.data);
-        saveItem('lcc_branch_admissions', admRes.value.data);
+        setIfChanged(setBranchAdmissions, 'lcc_branch_admissions', admRes.value.data);
       }
       if (statsRes.status === 'fulfilled' && statsRes.value) {
-        setStaffStats(statsRes.value as any);
+        setIfChanged(setStaffStats, null, statsRes.value as any);
       }
       if (tasksRes.status === 'fulfilled' && tasksRes.value?.data) {
-        setTeacherTasks(tasksRes.value.data);
-        saveItem('lcc_teacher_tasks', tasksRes.value.data);
+        setIfChanged(setTeacherTasks, 'lcc_teacher_tasks', tasksRes.value.data);
       }
       if (stAttRes.status === 'fulfilled' && stAttRes.value?.data) {
-        setStudentAttendanceRecords(stAttRes.value.data);
-        saveItem('lcc_student_attendance', stAttRes.value.data);
+        setIfChanged(setStudentAttendanceRecords, 'lcc_student_attendance', stAttRes.value.data);
+      }
+      if (leavesRes.status === 'fulfilled' && Array.isArray(leavesRes.value?.data)) {
+        setIfChanged(setStaffLeaves, 'lcc_staff_leaves', leavesRes.value.data);
+      }
+      if (holsRes.status === 'fulfilled' && Array.isArray(holsRes.value?.data)) {
+        setIfChanged(setHolidays, 'lcc_holidays', holsRes.value.data);
       }
     } catch (e) {}
   };
@@ -1154,7 +1197,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     navigateTo('home');
   };
 
-  const markStaffAttendance = async (status: 'Present' | 'Absent' | 'On Leave', reason?: string): Promise<boolean> => {
+  const markStaffAttendance = async (
+    status: 'Present' | 'Absent' | 'On Leave',
+    reason?: string,
+    substitute?: { id?: string; name?: string }
+  ): Promise<boolean> => {
     if (!currentStaff) {
       showToast('Please log in as an employee to mark attendance.', 'error');
       return false;
@@ -1166,7 +1213,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         staffEmail: currentStaff.email,
         branch: currentStaff.branch,
         status,
-        reason: (status !== 'Present' ? (reason || 'Personal / Medical Leave') : '')
+        reason: (status !== 'Present' ? (reason || 'Personal / Medical Leave') : ''),
+        substituteStaffId: status !== 'Present' ? (substitute?.id || '') : '',
+        substituteStaffName: status !== 'Present' ? (substitute?.name || '') : ''
       });
       showToast(res.message || `Attendance marked as ${status}!`, 'success');
       await refreshStaffData();
@@ -1183,14 +1232,121 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         date: todayStr,
         status,
         reason: status !== 'Present' ? (reason || 'Personal / Medical Leave') : '',
+        substituteStaffId: status !== 'Present' ? (substitute?.id || '') : '',
+        substituteStaffName: status !== 'Present' ? (substitute?.name || '') : '',
         checkInTime: status === 'Present' ? new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : 'N/A'
       };
       setStaffAttendance(prev => {
         const filtered = prev.filter(a => !(a.staffId === currentStaff.id && a.date === todayStr));
-        return [fallbackRecord, ...filtered];
+        const next = [fallbackRecord, ...filtered];
+        saveItem('lcc_staff_attendance', next);
+        return next;
       });
       showToast(`Attendance marked as ${status} (saved locally)!`, 'success');
       return true;
+    }
+  };
+
+  const applyStaffLeave = async (leaveData: {
+    staffId?: string;
+    staffName?: string;
+    staffEmail?: string;
+    branch?: string;
+    startDate: string;
+    endDate?: string;
+    leaveType: 'Absent' | 'On Leave' | 'Emergency Off';
+    reason: string;
+    substituteStaffId?: string;
+    substituteStaffName?: string;
+    status?: 'Pending' | 'Approved' | 'Rejected';
+  }): Promise<boolean> => {
+    const actor = leaveData.staffId
+      ? staffList.find(s => s.id === leaveData.staffId)
+      : currentStaff;
+    const targetId = leaveData.staffId || currentStaff?.id;
+    if (!targetId) {
+      showToast('Teacher profile not found.', 'error');
+      return false;
+    }
+    try {
+      const res = await api.staff.createLeave({
+        staffId: targetId,
+        staffName: leaveData.staffName || actor?.name || 'Faculty Member',
+        staffEmail: leaveData.staffEmail || actor?.email || '',
+        branch: leaveData.branch || actor?.branch || 'Palahipatti Main Campus (Sindhora Rd)',
+        startDate: leaveData.startDate,
+        endDate: leaveData.endDate || leaveData.startDate,
+        leaveType: leaveData.leaveType,
+        reason: leaveData.reason,
+        substituteStaffId: leaveData.substituteStaffId || '',
+        substituteStaffName: leaveData.substituteStaffName || '',
+        status: leaveData.status
+      });
+      showToast(res.message || 'Leave / absence submitted!', 'success');
+      await refreshStaffData();
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to submit leave request.', 'error');
+      return false;
+    }
+  };
+
+  const reviewStaffLeave = async (
+    leaveId: string,
+    review: { status?: 'Pending' | 'Approved' | 'Rejected'; substituteStaffId?: string; substituteStaffName?: string; adminNote?: string }
+  ): Promise<boolean> => {
+    try {
+      const res = await api.staff.reviewLeave(leaveId, review);
+      showToast(res.message || 'Leave decision updated!', 'success');
+      await refreshStaffData();
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update leave request.', 'error');
+      return false;
+    }
+  };
+
+  const deleteStaffLeave = async (leaveId: string): Promise<boolean> => {
+    try {
+      const res = await api.staff.deleteLeave(leaveId);
+      setStaffLeaves(prev => {
+        const next = prev.filter(l => l.id !== leaveId && (l as any)._id !== leaveId);
+        saveItem('lcc_staff_leaves', next);
+        return next;
+      });
+      showToast(res.message || 'Leave removed.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to delete leave.', 'error');
+      return false;
+    }
+  };
+
+  const addHoliday = async (holiday: { date: string; endDate?: string; title: string; type: 'Holiday' | 'Half Day' | 'Exam Off'; branch?: string }): Promise<boolean> => {
+    try {
+      const res = await api.staff.createHoliday(holiday);
+      showToast(res.message || 'Holiday added to calendar!', 'success');
+      await refreshStaffData();
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to add holiday.', 'error');
+      return false;
+    }
+  };
+
+  const deleteHoliday = async (holidayId: string): Promise<boolean> => {
+    try {
+      const res = await api.staff.deleteHoliday(holidayId);
+      setHolidays(prev => {
+        const next = prev.filter(h => h.id !== holidayId && (h as any)._id !== holidayId);
+        saveItem('lcc_holidays', next);
+        return next;
+      });
+      showToast(res.message || 'Holiday deleted.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to delete holiday.', 'error');
+      return false;
     }
   };
 
@@ -2266,7 +2422,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         markBatchStudentAttendance,
         teacherTasks,
         studentAttendanceRecords,
+        staffLeaves,
+        holidays,
         refreshStaffData,
+        applyStaffLeave,
+        reviewStaffLeave,
+        deleteStaffLeave,
+        addHoliday,
+        deleteHoliday,
         language,
         setLanguage,
         isGoalModalOpen,

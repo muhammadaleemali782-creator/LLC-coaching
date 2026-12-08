@@ -293,6 +293,36 @@ const StudentAttendanceSchema = new mongoose.Schema({
   recordedAt: { type: Date, default: Date.now }
 }, { strict: false });
 
+const StaffLeaveSchema = new mongoose.Schema({
+  id: String,
+  staffId: String,
+  staffName: String,
+  staffEmail: String,
+  branch: String,
+  startDate: String,
+  endDate: String,
+  leaveType: { type: String, default: 'On Leave' }, // 'Absent' | 'On Leave' | 'Emergency Off'
+  reason: { type: String, default: '' },
+  substituteStaffId: { type: String, default: '' },
+  substituteStaffName: { type: String, default: '' },
+  status: { type: String, default: 'Pending' }, // 'Pending' | 'Approved' | 'Rejected'
+  adminNote: { type: String, default: '' },
+  reviewedBy: { type: String, default: '' },
+  reviewedAt: { type: String, default: '' },
+  createdAt: { type: Date, default: Date.now }
+}, { strict: false });
+
+const HolidaySchema = new mongoose.Schema({
+  id: String,
+  date: String,
+  endDate: String,
+  title: String,
+  type: { type: String, default: 'Holiday' }, // 'Holiday' | 'Half Day' | 'Exam Off'
+  branch: { type: String, default: 'All Branches' },
+  createdBy: { type: String, default: '' },
+  createdAt: { type: Date, default: Date.now }
+}, { strict: false });
+
 export const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 export const CourseModel = mongoose.models.Course || mongoose.model('Course', CourseSchema);
 export const StudyMaterialModel = mongoose.models.StudyMaterial || mongoose.model('StudyMaterial', StudyMaterialSchema);
@@ -311,6 +341,8 @@ export const StaffAttendanceModel = mongoose.models.StaffAttendance || mongoose.
 export const BranchAdmissionModel = mongoose.models.BranchAdmission || mongoose.model('BranchAdmission', BranchAdmissionSchema);
 export const TeacherTaskModel = mongoose.models.TeacherTask || mongoose.model('TeacherTask', TeacherTaskSchema);
 export const StudentAttendanceModel = mongoose.models.StudentAttendance || mongoose.model('StudentAttendance', StudentAttendanceSchema);
+export const StaffLeaveModel = mongoose.models.StaffLeave || mongoose.model('StaffLeave', StaffLeaveSchema);
+export const HolidayModel = mongoose.models.Holiday || mongoose.model('Holiday', HolidaySchema);
 
 // Full Comprehensive Seed Dataset (Matches 100% of Frontend Needs)
 const defaultData = {
@@ -689,6 +721,8 @@ const defaultData = {
   inquiries: [],
   branchAdmissions: [],
   staffAttendance: [],
+  staffLeaves: [],
+  holidays: [],
   teacherTasks: [],
   studentAttendance: []
 };

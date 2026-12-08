@@ -1,4 +1,4 @@
-import { getDB, saveDB, UserModel, StaffAttendanceModel, BranchAdmissionModel, TeacherTaskModel, StudentAttendanceModel } from '../config/db.js';
+import { getDB, saveDB, UserModel, StaffAttendanceModel, StaffLeaveModel, HolidayModel, BranchAdmissionModel, TeacherTaskModel, StudentAttendanceModel } from '../config/db.js';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
@@ -95,7 +95,7 @@ export const getAttendance = async (req, res) => {
 
 // 4. Mark / Update Staff Attendance
 export const markAttendance = async (req, res) => {
-  const { staffId, staffName, staffEmail, branch, date, status, reason, checkInTime } = req.body;
+  const { staffId, staffName, staffEmail, branch, date, status, reason, checkInTime, substituteStaffId, substituteStaffName } = req.body;
   if (!staffId || !status) {
     return res.status(400).json({ success: false, message: 'Staff ID and status (Present, Absent, On Leave) are required.' });
   }
@@ -112,6 +112,8 @@ export const markAttendance = async (req, res) => {
     date: todayStr,
     status: status, // 'Present' | 'Absent' | 'On Leave'
     reason: (status !== 'Present' ? (reason || 'Not specified') : ''),
+    substituteStaffId: status !== 'Present' ? (substituteStaffId || '') : '',
+    substituteStaffName: status !== 'Present' ? (substituteStaffName || '') : '',
     checkInTime: status === 'Present' ? currentTime : 'N/A',
     createdAt: new Date().toISOString()
   };
@@ -612,6 +614,246 @@ export const deleteStaff = async (req, res) => {
     db.users = (db.users || []).filter(u => u.id !== id && u._id !== id);
     saveDB(db);
     res.json({ success: true, message: 'Teacher account deleted permanently.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// Helper: Sync today's attendance log when a leave spanning today is approved
+const syncTodayAttendanceForLeave = async (leave) => {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const end = leave.endDate || leave.startDate;
+  if (!leave.startDate || todayStr < leave.startDate || todayStr > end || leave.status !== 'Approved') return;
+
+  const subSuffix = leave.substituteStaffName ? ` | Substitute: ${leave.substituteStaffName}` : '';
+  const record = {
+    id: `att-${leave.staffId}-${todayStr}`,
+    staffId: leave.staffId,
+    staffName: leave.staffName || 'Faculty Member',
+    staffEmail: leave.staffEmail || '',
+    branch: leave.branch || COACHING_BRANCHES[0],
+    date: todayStr,
+    status: leave.leaveType === 'Absent' ? 'Absent' : 'On Leave',
+    reason: `${leave.reason || 'Approved Leave'}${subSuffix}`,
+    substituteStaffId: leave.substituteStaffId || '',
+    substituteStaffName: leave.substituteStaffName || '',
+    checkInTime: 'N/A',
+    createdAt: new Date().toISOString()
+  };
+
+  if (mongoose.connection.readyState === 1) {
+    await StaffAttendanceModel.findOneAndUpdate(
+      { staffId: leave.staffId, date: todayStr },
+      { $set: record },
+      { upsert: true, new: true }
+    );
+    return;
+  }
+  const db = getDB();
+  if (!db.staffAttendance) db.staffAttendance = [];
+  const idx = db.staffAttendance.findIndex(a => a.staffId === leave.staffId && a.date === todayStr);
+  if (idx >= 0) db.staffAttendance[idx] = { ...db.staffAttendance[idx], ...record };
+  else db.staffAttendance.unshift(record);
+  saveDB(db);
+};
+
+// 14. Get all Teacher Leaves & Substitute Assignments (Shared schedule visibility for Admin & Staff)
+export const getStaffLeaves = async (req, res) => {
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const leaves = await StaffLeaveModel.find().sort({ startDate: 1, _id: -1 });
+      return res.json({ success: true, data: leaves });
+    }
+    const db = getDB();
+    res.json({ success: true, data: db.staffLeaves || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// 15. Create Teacher Leave / Absence Request (with optional substitute)
+export const createStaffLeave = async (req, res) => {
+  const {
+    staffId,
+    staffName,
+    staffEmail,
+    branch,
+    startDate,
+    endDate,
+    leaveType,
+    reason,
+    substituteStaffId,
+    substituteStaffName,
+    status
+  } = req.body;
+
+  if (!staffId || !startDate || !reason) {
+    return res.status(400).json({ success: false, message: 'Teacher, date, and reason are required.' });
+  }
+
+  const isAdminActor = req.user && req.user.role === 'admin';
+  const finalStatus = isAdminActor && status ? status : 'Pending';
+
+  const leaveDoc = {
+    id: `leave-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    staffId,
+    staffName: staffName || 'Faculty Member',
+    staffEmail: staffEmail || '',
+    branch: branch || COACHING_BRANCHES[0],
+    startDate,
+    endDate: endDate && endDate >= startDate ? endDate : startDate,
+    leaveType: leaveType || 'On Leave',
+    reason: String(reason).trim(),
+    substituteStaffId: substituteStaffId || '',
+    substituteStaffName: substituteStaffName || '',
+    status: finalStatus,
+    adminNote: '',
+    reviewedBy: isAdminActor && finalStatus !== 'Pending' ? (req.user.name || 'Director') : '',
+    reviewedAt: isAdminActor && finalStatus !== 'Pending' ? new Date().toISOString() : '',
+    createdAt: new Date().toISOString()
+  };
+
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const created = await StaffLeaveModel.create(leaveDoc);
+      await syncTodayAttendanceForLeave(leaveDoc);
+      return res.status(201).json({ success: true, message: 'Leave / absence entry saved.', data: created });
+    }
+    const db = getDB();
+    if (!db.staffLeaves) db.staffLeaves = [];
+    db.staffLeaves.unshift(leaveDoc);
+    saveDB(db);
+    await syncTodayAttendanceForLeave(leaveDoc);
+    res.status(201).json({ success: true, message: 'Leave / absence entry saved.', data: leaveDoc });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// 16. Admin Approve / Reject / Assign Substitute for Teacher Leave
+export const reviewStaffLeave = async (req, res) => {
+  const { id } = req.params;
+  const { status, substituteStaffId, substituteStaffName, adminNote } = req.body;
+  try {
+    const patch = {
+      ...(status ? { status } : {}),
+      ...(substituteStaffId !== undefined ? { substituteStaffId } : {}),
+      ...(substituteStaffName !== undefined ? { substituteStaffName } : {}),
+      ...(adminNote !== undefined ? { adminNote } : {}),
+      reviewedBy: req.user?.name || 'Director',
+      reviewedAt: new Date().toISOString()
+    };
+
+    if (mongoose.connection.readyState === 1) {
+      const updated = await StaffLeaveModel.findOneAndUpdate(
+        { $or: [{ id }, { _id: mongoose.isValidObjectId(id) ? id : null }] },
+        { $set: patch },
+        { new: true }
+      );
+      if (!updated) return res.status(404).json({ success: false, message: 'Leave request not found.' });
+      await syncTodayAttendanceForLeave(updated.toObject ? updated.toObject() : updated);
+      return res.json({ success: true, message: `Leave ${updated.status.toLowerCase()} & substitute updated.`, data: updated });
+    }
+
+    const db = getDB();
+    const target = (db.staffLeaves || []).find(l => l.id === id || l._id === id);
+    if (!target) return res.status(404).json({ success: false, message: 'Leave request not found.' });
+    Object.assign(target, patch);
+    saveDB(db);
+    await syncTodayAttendanceForLeave(target);
+    res.json({ success: true, message: `Leave ${target.status.toLowerCase()} & substitute updated.`, data: target });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// 17. Delete / Cancel Teacher Leave
+export const deleteStaffLeave = async (req, res) => {
+  const { id } = req.params;
+  const isOwnerOrAdmin = (entry) =>
+    req.user?.role === 'admin' || entry.staffId === req.user?.id || (req.user?.email && entry.staffEmail === req.user.email);
+
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const target = await StaffLeaveModel.findOne({
+        $or: [{ id }, { _id: mongoose.isValidObjectId(id) ? id : null }]
+      });
+      if (!target) return res.status(404).json({ success: false, message: 'Leave request not found.' });
+      if (!isOwnerOrAdmin(target)) return res.status(403).json({ success: false, message: 'Only Admin or requester can delete this leave.' });
+      await StaffLeaveModel.deleteOne({ _id: target._id });
+      return res.json({ success: true, message: 'Leave entry removed.' });
+    }
+    const db = getDB();
+    const target = (db.staffLeaves || []).find(l => l.id === id || l._id === id);
+    if (!target) return res.status(404).json({ success: false, message: 'Leave request not found.' });
+    if (!isOwnerOrAdmin(target)) return res.status(403).json({ success: false, message: 'Only Admin or requester can delete this leave.' });
+    db.staffLeaves = (db.staffLeaves || []).filter(l => l.id !== id && l._id !== id);
+    saveDB(db);
+    res.json({ success: true, message: 'Leave entry removed.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// 18. Holidays Calendar (Get / Create / Delete)
+export const getHolidays = async (req, res) => {
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const holidays = await HolidayModel.find().sort({ date: 1 });
+      return res.json({ success: true, data: holidays });
+    }
+    const db = getDB();
+    res.json({ success: true, data: (db.holidays || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')) });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const createHoliday = async (req, res) => {
+  const { date, endDate, title, type, branch } = req.body;
+  if (!date || !title) {
+    return res.status(400).json({ success: false, message: 'Holiday date and title are required.' });
+  }
+  const holidayDoc = {
+    id: `hol-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    date,
+    endDate: endDate && endDate >= date ? endDate : date,
+    title: String(title).trim(),
+    type: type || 'Holiday',
+    branch: branch || 'All Branches',
+    createdBy: req.user?.name || 'Director',
+    createdAt: new Date().toISOString()
+  };
+
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const created = await HolidayModel.create(holidayDoc);
+      return res.status(201).json({ success: true, message: 'Holiday added to calendar.', data: created });
+    }
+    const db = getDB();
+    if (!db.holidays) db.holidays = [];
+    db.holidays.push(holidayDoc);
+    saveDB(db);
+    res.status(201).json({ success: true, message: 'Holiday added to calendar.', data: holidayDoc });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const deleteHoliday = async (req, res) => {
+  const { id } = req.params;
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const deleted = await HolidayModel.findOneAndDelete({
+        $or: [{ id }, { _id: mongoose.isValidObjectId(id) ? id : null }]
+      });
+      if (!deleted) return res.status(404).json({ success: false, message: 'Holiday not found.' });
+      return res.json({ success: true, message: 'Holiday removed from calendar.' });
+    }
+    const db = getDB();
+    db.holidays = (db.holidays || []).filter(h => h.id !== id && h._id !== id);
+    saveDB(db);
+    res.json({ success: true, message: 'Holiday removed from calendar.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
