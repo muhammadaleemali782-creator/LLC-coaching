@@ -724,6 +724,7 @@ const DEFAULT_ATLAS_URI = 'mongodb+srv://rebelrebel766_db_user:TeJziU1lXTZS3nru@
 
 // Cached Mongoose connection promise for serverless functions (Vercel)
 let cachedPromise = null;
+export let lastMongoError = null;
 
 // Connect to Online MongoDB Atlas with cached connection for Serverless
 export const connectOnlineMongoDB = async () => {
@@ -735,69 +736,57 @@ export const connectOnlineMongoDB = async () => {
 
   if (!cachedPromise) {
     const opts = {
-      serverSelectionTimeoutMS: 4000,
-      connectTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 9000,
+      connectTimeoutMS: 9000,
+      socketTimeoutMS: 20000,
+      family: 4,
       bufferCommands: false
     };
 
     cachedPromise = mongoose.connect(mongoUri, opts)
       .then(async (m) => {
+        lastMongoError = null;
         console.log('🍃 [ONLINE CLOUD MONGODB] Connected successfully to MongoDB Atlas Cloud Database!');
-        // Ensure all collections exist and are initialized in MongoDB Atlas
         try {
-          const collectionsToCheck = [
-            { model: UserModel, data: defaultData.users, name: 'users' },
-            { model: CourseModel, data: defaultData.courses, name: 'courses' },
-            { model: StudyMaterialModel, data: defaultData.studyMaterials, name: 'studyMaterials' },
-            { model: VideoModel, data: defaultData.videos, name: 'videos' },
-            { model: NoticeModel, data: defaultData.notices, name: 'notices' },
-            { model: GalleryModel, data: defaultData.gallery, name: 'gallery' },
-            { model: InstagramModel, data: defaultData.instagramPosts, name: 'instagramPosts' },
-            { model: SyllabusModel, data: defaultData.syllabus, name: 'syllabus' },
-            { model: AdModel, data: defaultData.ads, name: 'ads' },
-            { model: ReviewModel, data: defaultData.reviews, name: 'reviews' },
-            { model: SocialLinkModel, data: defaultData.socialLinks, name: 'socialLinks' },
-            { model: BranchAdmissionModel, data: defaultData.branchAdmissions, name: 'branchAdmissions' },
-            { model: StaffAttendanceModel, data: defaultData.staffAttendance, name: 'staffAttendance' },
-            { model: TeacherTaskModel, data: defaultData.teacherTasks, name: 'teacherTasks' },
-            { model: StudentAttendanceModel, data: defaultData.studentAttendance, name: 'studentAttendance' }
-          ];
+          // Fast check: skip 15 serial seed queries on already-initialized cluster
+          const settingsCount = await SettingModel.estimatedDocumentCount();
+          if (settingsCount === 0) {
+            const collectionsToCheck = [
+              { model: UserModel, data: defaultData.users, name: 'users' },
+              { model: CourseModel, data: defaultData.courses, name: 'courses' },
+              { model: StudyMaterialModel, data: defaultData.studyMaterials, name: 'studyMaterials' },
+              { model: VideoModel, data: defaultData.videos, name: 'videos' },
+              { model: NoticeModel, data: defaultData.notices, name: 'notices' },
+              { model: GalleryModel, data: defaultData.gallery, name: 'gallery' },
+              { model: InstagramModel, data: defaultData.instagramPosts, name: 'instagramPosts' },
+              { model: SyllabusModel, data: defaultData.syllabus, name: 'syllabus' },
+              { model: AdModel, data: defaultData.ads, name: 'ads' },
+              { model: ReviewModel, data: defaultData.reviews, name: 'reviews' },
+              { model: SocialLinkModel, data: defaultData.socialLinks, name: 'socialLinks' }
+            ];
 
-          for (const item of collectionsToCheck) {
+            await Promise.all(collectionsToCheck.map(async (item) => {
+              try {
+                const count = await item.model.estimatedDocumentCount();
+                if (count === 0 && item.data && item.data.length > 0) {
+                  await item.model.insertMany(item.data);
+                }
+              } catch (colErr) {}
+            }));
+
             try {
-              const count = await item.model.countDocuments();
-              if (count === 0 && item.data && item.data.length > 0) {
-                console.log(`🌱 Seeding initial ${item.name} to MongoDB Atlas...`);
-                await item.model.insertMany(item.data);
-              }
-            } catch (colErr) {
-              console.warn(`⚠️ Collection seed check note (${item.name}):`, colErr.message);
-            }
-          }
-
-          try {
-            await StudyMaterialModel.deleteMany({
-              id: { $in: ['mat-dca-fund', 'mat-12-phys-electro', 'mat-9-math-geom', 'mat-10-sci-chem', 'mat-10-math-real'] }
-            });
-          } catch (e) {}
-
-          try {
-            const settingsCount = await SettingModel.countDocuments();
-            if (settingsCount === 0) {
-              console.log('🌱 Seeding initial settings to MongoDB Atlas...');
               await SettingModel.create(defaultData.settings);
-            }
-          } catch (setErr) {
-            console.warn('⚠️ Settings seed check note:', setErr.message);
+            } catch (setErr) {}
           }
         } catch (seedErr) {
-          console.warn('⚠️ Seed check error:', seedErr.message);
+          console.warn('⚠️ Seed check note:', seedErr.message);
         }
         return m;
       })
       .catch((err) => {
+        lastMongoError = err?.message || 'Unknown MongoDB connection error';
         cachedPromise = null;
-        console.warn('⚠️ [ONLINE MONGODB] Could not connect to MongoDB Atlas:', err.message);
+        console.warn('⚠️ [ONLINE MONGODB] Could not connect to MongoDB Atlas:', lastMongoError);
         return null;
       });
   }

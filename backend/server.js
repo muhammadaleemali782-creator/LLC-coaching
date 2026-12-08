@@ -17,7 +17,7 @@ import instagramRoutes from './src/routes/instagramRoutes.js';
 import syllabusRoutes from './src/routes/syllabusRoutes.js';
 import paymentRoutes from './src/routes/paymentRoutes.js';
 import staffRoutes from './src/routes/staffRoutes.js';
-import { getDB, saveDB, connectOnlineMongoDB, InquiryModel } from './src/config/db.js';
+import { getDB, saveDB, connectOnlineMongoDB, InquiryModel, lastMongoError } from './src/config/db.js';
 import { requireStaffOrAdmin } from './src/middleware/authMiddleware.js';
 import mongoose from 'mongoose';
 
@@ -104,9 +104,22 @@ app.get('/api/health', (req, res) => {
     version: '2.0.0-production',
     database: isMongoConnected ? 'MongoDB Atlas (Online Cloud Database)' : 'Serverless Fallback Engine',
     databaseConnected: isMongoConnected,
+    ...(lastMongoError && !isMongoConnected ? { databaseError: lastMongoError } : {}),
     timestamp: new Date().toISOString()
   });
 });
+
+// Prevent Vercel serverless instances from serving empty store.json fallback for protected admin/staff data if MongoDB is temporarily disconnected
+const requireLiveMongoOnVercel = (req, res, next) => {
+  if (process.env.VERCEL && mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message: 'Cloud database connecting, please retry in a moment.'
+    });
+  }
+  next();
+};
+app.use(['/api/inquiries', '/api/staff', '/api/payments/transactions', '/api/auth/users'], requireLiveMongoOnVercel);
 
 // REST API Endpoints with rate-limiting on auth
 app.use('/api/auth', rateLimitAuth(25, 60 * 1000), authRoutes);
