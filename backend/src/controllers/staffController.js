@@ -592,3 +592,28 @@ export const updateStaff = async (req, res) => {
   }
 };
 
+// 13. Delete Staff / Teacher (Admin only, protects admin accounts)
+export const deleteStaff = async (req, res) => {
+  const { id } = req.params;
+  try {
+    if (mongoose.connection.readyState === 1) {
+      const target = await UserModel.findOne({
+        $or: [{ id }, { _id: mongoose.isValidObjectId(id) ? id : null }]
+      });
+      if (!target) return res.status(404).json({ success: false, message: 'Teacher account not found.' });
+      if (target.role === 'admin') return res.status(400).json({ success: false, message: 'Cannot delete admin account.' });
+      await UserModel.deleteOne({ _id: target._id });
+      return res.json({ success: true, message: 'Teacher account deleted permanently.' });
+    }
+    const db = getDB();
+    const target = (db.users || []).find(u => u.id === id || u._id === id);
+    if (!target) return res.status(404).json({ success: false, message: 'Teacher account not found.' });
+    if (target.role === 'admin') return res.status(400).json({ success: false, message: 'Cannot delete admin account.' });
+    db.users = (db.users || []).filter(u => u.id !== id && u._id !== id);
+    saveDB(db);
+    res.json({ success: true, message: 'Teacher account deleted permanently.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+

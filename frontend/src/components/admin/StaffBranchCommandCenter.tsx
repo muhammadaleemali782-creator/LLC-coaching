@@ -24,9 +24,11 @@ import {
   Calendar,
   X,
   Send,
-  BookOpen
+  BookOpen,
+  Trash2
 } from 'lucide-react';
 import { StaffMember } from '../../types';
+import { AdminSkeleton } from '../common/AdminSkeleton';
 
 const COACHING_BRANCHES = [
   'All Branches',
@@ -44,9 +46,11 @@ export const StaffBranchCommandCenter: React.FC = () => {
     studentAttendanceRecords,
     adminCreateTeacher,
     adminUpdateTeacher,
+    adminDeleteTeacher,
     adminResetTeacherPassword,
     assignTaskToTeacher,
     refreshStaffData,
+    isAdminDataLoading,
     showToast,
     websiteSettings
   } = useApp();
@@ -613,14 +617,17 @@ export const StaffBranchCommandCenter: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-black text-white">
-                Faculty Roster & Performance Overview
+                Faculty Roster &amp; Performance Overview
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Click any teacher to inspect their complete dossier: attendance history, assigned tasks, reports, student admissions & cohort leaves.
+                Click any teacher to inspect their complete dossier: attendance history, assigned tasks, reports, student admissions &amp; cohort leaves.
               </p>
             </div>
           </div>
 
+          {isAdminDataLoading || isRefreshing ? (
+            <AdminSkeleton variant="table" count={4} />
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
@@ -793,6 +800,19 @@ export const StaffBranchCommandCenter: React.FC = () => {
                           <Eye className="w-3.5 h-3.5" />
                           <span>Dossier</span>
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (window.confirm(`Permanently delete teacher "${staff.name}" (${staff.email})?`)) {
+                              await adminDeleteTeacher(staff.id);
+                            }
+                          }}
+                          className="bg-red-950/50 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 p-2 rounded-xl text-xs flex items-center gap-1 transition-all cursor-pointer"
+                          title="Delete Teacher Permanently"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -800,6 +820,7 @@ export const StaffBranchCommandCenter: React.FC = () => {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
@@ -808,14 +829,16 @@ export const StaffBranchCommandCenter: React.FC = () => {
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-xl font-black text-white">Student Admissions & Inquiries Ledger</h2>
+              <h2 className="text-xl font-black text-white">Student Admissions &amp; Inquiries Ledger</h2>
               <p className="text-xs text-slate-400 mt-1">
-                Total {filteredAdmissions.length} records (Enrolled: {enrolledCount} • Visited Leads: {visitedCount})
+                Total {filteredAdmissions.length} records (Enrolled: {enrolledCount} • Visited Leads: {visitedCount} • Branch Fees: ₹{filteredAdmissions.filter(a => a.admissionType === 'Enrolled').reduce((s, a) => s + (Number(a.feesPaid) || 0), 0).toLocaleString()})
               </p>
             </div>
           </div>
 
-          {filteredAdmissions.length === 0 ? (
+          {isAdminDataLoading || isRefreshing ? (
+            <AdminSkeleton variant="table" count={4} />
+          ) : filteredAdmissions.length === 0 ? (
             <div className="text-center py-16 bg-slate-950/40 rounded-2xl border border-slate-800/80">
               <Users className="w-12 h-12 text-slate-600 mx-auto mb-3" />
               <p className="text-sm font-bold text-slate-300">No Student Records Found</p>
@@ -993,6 +1016,20 @@ export const StaffBranchCommandCenter: React.FC = () => {
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>Reset Password</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (window.confirm(`Permanently delete teacher "${selectedTeacherForDossier.name}"?`)) {
+                      const ok = await adminDeleteTeacher(selectedTeacherForDossier.id);
+                      if (ok) setSelectedTeacherForDossier(null);
+                    }
+                  }}
+                  className="bg-red-950/60 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
                 </button>
 
                 <button

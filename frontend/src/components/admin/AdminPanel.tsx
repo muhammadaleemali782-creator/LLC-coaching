@@ -17,6 +17,7 @@ import { SocialMediaManager } from './SocialMediaManager';
 import { WebsiteSettings } from './WebsiteSettings';
 import { MobilePreview } from './MobilePreview';
 import { StaffBranchCommandCenter } from './StaffBranchCommandCenter';
+import { FeeLedgerManager } from './FeeLedgerManager';
 
 interface AdminPanelProps {
   isStandalone?: boolean;
@@ -39,6 +40,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isStandalone = false }) 
       {activeTab === 'notices' && <NoticeManager />}
       {activeTab === 'inquiries' && <InquiriesManager />}
       {activeTab === 'users' && <UsersManagement />}
+      {activeTab === 'fees' && <FeeLedgerManager />}
       {activeTab === 'ads' && <AdsManager />}
       {activeTab === 'reviews' && <ReviewsManager />}
       {activeTab === 'socials' && <SocialMediaManager />}

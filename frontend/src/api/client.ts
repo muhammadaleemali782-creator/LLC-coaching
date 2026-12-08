@@ -275,6 +275,9 @@ export const api = {
     updateStatus: (id: string, status: string) => request<{ success: boolean; message: string; data: any }>(`/inquiries/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({ status })
+    }),
+    delete: (id: string) => request<{ success: boolean; message: string }>(`/inquiries/${id}`, {
+      method: 'DELETE'
     })
   },
 
@@ -333,6 +336,10 @@ export const api = {
     rejectTransaction: (id: string) =>
       request<{ success: boolean; message: string; transaction: any }>(`/payments/transactions/${id}/reject`, {
         method: 'PATCH'
+      }),
+    deleteTransaction: (id: string) =>
+      request<{ success: boolean; message: string }>(`/payments/transactions/${id}`, {
+        method: 'DELETE'
       })
   },
 
@@ -348,6 +355,10 @@ export const api = {
       request<{ success: boolean; message: string; data: any }>(`/staff/${id}`, {
         method: 'PUT',
         body: JSON.stringify(body)
+      }),
+    delete: (id: string) =>
+      request<{ success: boolean; message: string }>(`/staff/${id}`, {
+        method: 'DELETE'
       }),
     getAttendance: (params?: { date?: string; branch?: string; staffId?: string }) => {
       const q = new URLSearchParams(params as any).toString();

@@ -11,8 +11,8 @@ export const INITIAL_COURSES: Course[] = [
     fee: 4500,
     discountFee: 2999,
     rating: 4.9,
-    enrolledCount: 142,
-    instructor: 'Mrs. Ananya Sharma & Expert Faculty',
+    enrolledCount: 0,
+    instructor: 'Aman Singh Gautam & LCC Faculty',
     image: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800&auto=format&fit=crop&q=80',
     badge: 'Popular Foundation',
     features: ['Maths, EVS, English & Hindi', 'Daily Activity Worksheets', 'Concept Building & Mental Maths', 'Personal Attention (Max 15/batch)'],
@@ -30,8 +30,8 @@ export const INITIAL_COURSES: Course[] = [
     fee: 6500,
     discountFee: 4499,
     rating: 4.8,
-    enrolledCount: 210,
-    instructor: 'Mr. Rajesh Verma & Team',
+    enrolledCount: 0,
+    instructor: 'LCC Faculty Team',
     image: 'https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?w=800&auto=format&fit=crop&q=80',
     badge: 'Core Strong',
     features: ['Mathematics, Science, SST & English', 'Chapter Practice Sheets & Weekly Tests', 'Olympiad & NTSE Orientation', 'Doubt Solving Clinics'],
@@ -49,8 +49,8 @@ export const INITIAL_COURSES: Course[] = [
     fee: 9500,
     discountFee: 6999,
     rating: 5.0,
-    enrolledCount: 380,
-    instructor: 'Er. R. K. Sharma (Founder) & Senior Mentors',
+    enrolledCount: 0,
+    instructor: 'Aman Singh Gautam (Managing Director) & Senior Mentors',
     image: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80',
     badge: 'Topper Choice',
     features: ['CBSE & State Board Syllabus Mastery', '10 Years PYQs with Model Solutions', '5 Full-length Mock Board Exams', 'Answer Writing Skill Workshop'],
@@ -68,8 +68,8 @@ export const INITIAL_COURSES: Course[] = [
     fee: 14500,
     discountFee: 9999,
     rating: 4.9,
-    enrolledCount: 295,
-    instructor: 'Er. R. K. Sharma & Prof. S. N. Mishra',
+    enrolledCount: 0,
+    instructor: 'Aman Singh Gautam & Senior Mentors',
     image: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&auto=format&fit=crop&q=80',
     badge: 'Rankers Batch',
     features: ['Physics, Chemistry, Maths & Biology', 'Formula Booklets & Derivation Guides', 'Competitive Exam Foundation (JEE/NEET/CUET)', '1-on-1 Mentorship & Test Analysis'],
@@ -87,8 +87,8 @@ export const INITIAL_COURSES: Course[] = [
     fee: 7000,
     discountFee: 4999,
     rating: 4.9,
-    enrolledCount: 310,
-    instructor: 'Mr. Amit Kumar (Lead Tech Trainer)',
+    enrolledCount: 0,
+    instructor: 'LCC Computer Faculty Team',
     image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
     badge: 'Govt. Recognized Diploma',
     features: ['100% Practical Lab Training (1:1 PC)', 'MS Office, Word, Excel, PowerPoint', 'Tally Prime with GST & Accounting', 'Python Programming & Web Basics', 'Job Placement Support'],
@@ -106,8 +106,8 @@ export const INITIAL_COURSES: Course[] = [
     fee: 4000,
     discountFee: 2499,
     rating: 4.8,
-    enrolledCount: 185,
-    instructor: 'Ms. Priyanshi Saxena (Communication Coach)',
+    enrolledCount: 0,
+    instructor: 'Aman Singh Gautam & Communication Faculty',
     image: 'https://images.unsplash.com/photo-1577495508048-b635879837f1?w=800&auto=format&fit=crop&q=80',
     badge: 'Confidence Booster',
     features: ['Daily Group Discussions & Debates', 'Accent & Vocabulary Enhancement', 'Hesitation Removal & Stage Speech', 'Interview & Resume Prep'],
@@ -347,78 +347,9 @@ export const INITIAL_INSTAGRAM_POSTS: InstagramPost[] = [
 
 export const INITIAL_GALLERY: GalleryItem[] = ADMIN_GALLERY_ITEMS;
 
-export const INITIAL_STUDENTS: Student[] = [
-  {
-    id: 'stu-demo',
-    name: 'Aarav Patel',
-    email: 'student@lcc.edu',
-    phone: '+91 98765 43210',
-    classEnrolled: 'Class 10',
-    enrolledCourses: ['c-9-10', 'c-computer-diploma'],
-    courseProgress: {
-      'c-9-10': 68,
-      'c-computer-diploma': 42
-    },
-    completedLessons: ['lesson-1', 'lesson-2', 'lesson-3', 'lesson-4'],
-    joinedDate: '2026-06-15',
-    avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80'
-  },
-  {
-    id: 'stu-2',
-    name: 'Sneha Kumari',
-    email: 'sneha@gmail.com',
-    phone: '+91 98765 11223',
-    classEnrolled: 'Class 12 Science',
-    enrolledCourses: ['c-11-12-sci'],
-    courseProgress: {
-      'c-11-12-sci': 85
-    },
-    completedLessons: ['lesson-1', 'lesson-2'],
-    joinedDate: '2026-05-20'
-  }
-];
+export const INITIAL_STUDENTS: Student[] = [];
 
-export const INITIAL_TRANSACTIONS: Transaction[] = [
-  {
-    id: 'TXN-98421',
-    studentName: 'Aarav Patel',
-    studentEmail: 'student@lcc.edu',
-    studentPhone: '+91 98765 43210',
-    courseId: 'c-9-10',
-    courseName: 'Board Exam Ace: Class 9 & 10 Target 95%+',
-    amount: 6999,
-    paymentMethod: 'UPI',
-    date: '2026-08-18 14:22',
-    status: 'Completed',
-    utrNumber: 'UPI/20260818/8892104'
-  },
-  {
-    id: 'TXN-98420',
-    studentName: 'Sneha Kumari',
-    studentEmail: 'sneha@gmail.com',
-    studentPhone: '+91 98765 11223',
-    courseId: 'c-11-12-sci',
-    courseName: 'Class 11 & 12 Science (PCM / PCB) + Target Boards',
-    amount: 9999,
-    paymentMethod: 'Card',
-    date: '2026-08-16 11:05',
-    status: 'Completed',
-    utrNumber: 'CARD/HDFC/992147'
-  },
-  {
-    id: 'TXN-98419',
-    studentName: 'Vikram Singh',
-    studentEmail: 'vikram.singh@gmail.com',
-    studentPhone: '+91 94120 55432',
-    courseId: 'c-computer-diploma',
-    courseName: 'Master Computer Diploma (DCA / ADCA / Tally Prime)',
-    amount: 4999,
-    paymentMethod: 'QR',
-    date: '2026-08-15 16:40',
-    status: 'Completed',
-    utrNumber: 'UPI/GPAY/331092'
-  }
-];
+export const INITIAL_TRANSACTIONS: Transaction[] = [];
 
 export const INITIAL_MOCK_TESTS: MockTest[] = [
   {

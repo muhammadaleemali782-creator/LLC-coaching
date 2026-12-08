@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Users, Search, UserCheck, UserX, Shield, Mail, Phone, Calendar, KeyRound, Copy, Check, MessageSquare, X, RefreshCw, Clock, Eye, CheckCircle2, XCircle, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Users, Search, KeyRound, Copy, Check, MessageSquare, X, RefreshCw, Clock, Eye, CheckCircle2, XCircle, ShieldCheck, Trash2 } from 'lucide-react';
 import { Student, Transaction } from '../../types';
+import { AdminSkeleton } from '../common/AdminSkeleton';
 
 export const UsersManagement: React.FC = () => {
   const {
@@ -9,10 +10,13 @@ export const UsersManagement: React.FC = () => {
     transactions,
     approveTransaction,
     rejectTransaction,
+    deleteTransaction,
     refreshTransactions,
     toggleUserStatus,
+    deleteStudent,
     adminResetPassword,
     refreshUsers,
+    isAdminDataLoading,
     showToast
   } = useApp();
 
@@ -160,7 +164,10 @@ export const UsersManagement: React.FC = () => {
       </div>
 
       {/* VIEW 1: ADMISSIONS & UPI TRANSACTIONS TABLE */}
-      {viewMode === 'admissions' && (
+      {viewMode === 'admissions' && (isAdminDataLoading || isRefreshing) && (
+        <AdminSkeleton variant="table" count={5} />
+      )}
+      {viewMode === 'admissions' && !isAdminDataLoading && !isRefreshing && (
         <div className="bg-slate-950 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -279,7 +286,21 @@ export const UsersManagement: React.FC = () => {
                             <span>Enrolled in Batch</span>
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold text-red-400">Decision: Rejected</span>
+                          <div className="flex items-center justify-end gap-2">
+                            <span className="text-[11px] font-bold text-red-400">Decision: Rejected</span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (window.confirm(`Delete rejected transaction from "${txn.studentName}"?`)) {
+                                  await deleteTransaction(txn.id);
+                                }
+                              }}
+                              className="p-1.5 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/15 cursor-pointer"
+                              title="Delete Transaction"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -300,7 +321,10 @@ export const UsersManagement: React.FC = () => {
       )}
 
       {/* VIEW 2: REGISTERED STUDENTS DIRECTORY */}
-      {viewMode === 'students' && (
+      {viewMode === 'students' && (isAdminDataLoading || isRefreshing) && (
+        <AdminSkeleton variant="table" count={5} />
+      )}
+      {viewMode === 'students' && !isAdminDataLoading && !isRefreshing && (
       <div className="bg-slate-950 border border-slate-800 rounded-3xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -353,11 +377,25 @@ export const UsersManagement: React.FC = () => {
                         onClick={() => toggleUserStatus(user.id)}
                         className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
                           user.isActive !== false
-                            ? 'border-red-500/30 text-red-400 hover:bg-red-500/10'
+                            ? 'border-amber-500/30 text-amber-300 hover:bg-amber-500/10'
                             : 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10'
                         }`}
                       >
                         {user.isActive !== false ? 'Deactivate' : 'Activate'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (window.confirm(`Permanently delete student "${user.name}" (${user.email})? This cannot be undone.`)) {
+                            await deleteStudent(user.id);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-xl text-[11px] font-bold border border-red-500/30 text-red-400 hover:bg-red-500/15 transition-colors flex items-center gap-1 cursor-pointer"
+                        title="Delete Student Account Permanently"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Delete</span>
                       </button>
                     </div>
                   </td>

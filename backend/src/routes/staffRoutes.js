@@ -13,7 +13,8 @@ import {
   submitTeacherTaskReport,
   getStudentAttendance,
   markStudentAttendance,
-  updateStaff
+  updateStaff,
+  deleteStaff
 } from '../controllers/staffController.js';
 import { requireAdmin, requireStaffOrAdmin } from '../middleware/authMiddleware.js';
 
@@ -23,6 +24,7 @@ const router = express.Router();
 router.get('/', requireStaffOrAdmin, getStaffList);
 router.post('/', requireAdmin, createStaff);
 router.put('/:id', requireAdmin, updateStaff);
+router.delete('/:id', requireAdmin, deleteStaff);
 router.post('/reset-password', requireAdmin, resetStaffPassword);
 
 // Staff Attendance

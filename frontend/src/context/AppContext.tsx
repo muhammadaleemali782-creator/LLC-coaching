@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   Course,
   StudyMaterial,
@@ -136,12 +136,17 @@ export interface AppContextType {
   updateSocialLink: (id: string, body: Partial<SocialLink>) => Promise<void>;
   updateWebsiteSettings: (settings: Partial<WebsiteSettings>) => Promise<void>;
   toggleUserStatus: (id: string) => Promise<void>;
+  deleteStudent: (id: string) => Promise<boolean>;
   adminResetPassword: (id: string, tempPassword?: string) => Promise<{ success: boolean; tempPassword: string; message: string; user?: any } | null>;
   updateStudentPassword: (currentPass: string, newPass: string, targetEmail?: string) => Promise<boolean>;
   refreshUsers: () => Promise<void>;
+  refreshInquiries: () => Promise<void>;
+  deleteInquiry: (id: string) => Promise<boolean>;
+  refreshAdminAllData: () => Promise<void>;
   submitPendingAdmission: (courseId: string, utrNumber: string, evidenceImage?: string) => Promise<boolean>;
   approveTransaction: (id: string) => Promise<boolean>;
   rejectTransaction: (id: string) => Promise<boolean>;
+  deleteTransaction: (id: string) => Promise<boolean>;
   refreshTransactions: () => Promise<void>;
 
   // Content Actions
@@ -169,6 +174,7 @@ export interface AppContextType {
   showToast: (message: string, type?: 'success' | 'info' | 'error' | 'warning') => void;
   removeToast: (id: string) => void;
   isInitialSyncLoading: boolean;
+  isAdminDataLoading: boolean;
 
   // Staff & Branch Attendance / Admission Methods
   currentStaff: StaffMember | null;
@@ -184,6 +190,7 @@ export interface AppContextType {
   registerBranchAdmission: (admission: Omit<BranchAdmission, 'id' | 'createdAt'>) => Promise<boolean>;
   adminCreateTeacher: (teacherData: { name: string; email: string; phone?: string; password: string; branch?: string; designation?: string }) => Promise<boolean>;
   adminUpdateTeacher: (staffId: string, updateData: { name?: string; phone?: string; branch?: string; designation?: string }) => Promise<boolean>;
+  adminDeleteTeacher: (staffId: string) => Promise<boolean>;
   adminResetTeacherPassword: (staffId: string, newPassword: string) => Promise<boolean>;
   assignTaskToTeacher: (taskData: { title: string; description?: string; assignedToStaffId: string; assignedToStaffName?: string; dueDate?: string; priority?: string }) => Promise<boolean>;
   submitTeacherWorkReport: (taskId: string, reportNote: string) => Promise<boolean>;
@@ -390,9 +397,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved && saved.length > 0 ? saved : INITIAL_INSTAGRAM_POSTS;
   });
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(() => loadSaved('lcc_gallery', INITIAL_GALLERY));
-  const [students, setStudents] = useState<Student[]>(() => loadSaved('lcc_students', INITIAL_STUDENTS));
-  const [transactions, setTransactions] = useState<Transaction[]>(() => loadSaved('lcc_transactions', INITIAL_TRANSACTIONS));
-  const [inquiries, setInquiries] = useState<AdmissionInquiry[]>(() => loadSaved('lcc_inquiries', []));
+  const [students, setStudents] = useState<Student[]>(() => {
+    const fakeIds = new Set(['stu-demo', 'stu-2', 'usr-student-1']);
+    return loadSaved<Student[]>('lcc_students', []).filter(
+      s => s && !fakeIds.has(s.id) && s.email !== 'student@lcc.edu' && (!s.role || s.role === 'student')
+    );
+  });
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    const fakeTxnIds = new Set(['TXN-98421', 'TXN-98420', 'TXN-98419']);
+    return loadSaved<Transaction[]>('lcc_transactions', []).filter(t => t && !fakeTxnIds.has(t.id));
+  });
+  const [inquiries, setInquiries] = useState<AdmissionInquiry[]>(() =>
+    loadSaved<AdmissionInquiry[]>('lcc_inquiries', []).filter(i => i && i.studentName !== 'PW Contact Verify')
+  );
   const [mockTests, setMockTests] = useState<MockTest[]>(INITIAL_MOCK_TESTS);
   const [ads, setAds] = useState<Advertisement[]>(() => loadSaved('lcc_ads', INITIAL_ADS));
   const [reviews, setReviews] = useState<Review[]>(() => loadSaved('lcc_reviews', INITIAL_REVIEWS));
@@ -512,6 +529,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [isInitialSyncLoading, setIsInitialSyncLoading] = useState<boolean>(true);
+  const [isAdminDataLoading, setIsAdminDataLoading] = useState<boolean>(() =>
+    Boolean(localStorage.getItem('lcc_admin_token'))
+  );
+  const syncGenRef = useRef<number>(0);
+
+  const normalizeStudentUsers = (list: any[]): Student[] => {
+    return (list || [])
+      .filter((u: any) => !u.role || u.role === 'student')
+      .map((u: any) => ({
+        ...u,
+        id: u.id || u._id,
+        enrolledCourses: u.enrolledCourses || [],
+        courseProgress: u.courseProgress || {},
+        quizScores: u.quizScores || {}
+      }));
+  };
 
   // Language & Physics Wallah EdTech App States
   const [language, setLanguageState] = useState<AppLanguage>(() => {
@@ -556,12 +589,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Initial Fetch from Backend (100% Backend-Controlled Engine)
   useEffect(() => {
     const syncBackend = async () => {
-      try {
-        const hasAdminToken = Boolean(localStorage.getItem('lcc_admin_token'));
-        const hasStaffOrAdminAuth = Boolean(
-          hasAdminToken || (localStorage.getItem('lcc_staff_session') && localStorage.getItem('lcc_auth_token'))
-        );
+      const gen = ++syncGenRef.current;
+      const hasAdminToken = Boolean(localStorage.getItem('lcc_admin_token'));
+      const hasStaffOrAdminAuth = Boolean(
+        hasAdminToken || (localStorage.getItem('lcc_staff_session') && localStorage.getItem('lcc_auth_token'))
+      );
 
+      if (hasStaffOrAdminAuth) {
+        setIsAdminDataLoading(true);
+      }
+
+      try {
         const [
           adsRes,
           pdfsRes,
@@ -589,12 +627,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           api.gallery.get(),
           api.instagram.get(),
           api.syllabus.get(),
-          hasStaffOrAdminAuth ? api.inquiries.get() : Promise.resolve({ success: true, data: [] } as any),
-          hasAdminToken ? api.auth.getUsers() : Promise.resolve({ success: true, data: [] } as any),
-          hasAdminToken ? api.payments.getTransactions() : Promise.resolve({ success: true, data: [] } as any)
+          hasStaffOrAdminAuth ? api.inquiries.get() : Promise.resolve(null),
+          hasAdminToken ? api.auth.getUsers() : Promise.resolve(null),
+          hasAdminToken ? api.payments.getTransactions() : Promise.resolve(null)
         ]);
 
-        if (txnsRes.status === 'fulfilled' && Array.isArray(txnsRes.value?.data)) {
+        // Discard stale responses if login/logout or newer sync happened while in-flight
+        if (gen !== syncGenRef.current) return;
+
+        if (txnsRes.status === 'fulfilled' && txnsRes.value && Array.isArray(txnsRes.value.data)) {
           setTransactions(txnsRes.value.data);
           saveItem('lcc_transactions', txnsRes.value.data);
         }
@@ -698,19 +739,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setSyllabuses(sylRes.value.data);
           saveItem('lcc_syllabus', sylRes.value.data);
         }
-        if (inqRes.status === 'fulfilled' && Array.isArray(inqRes.value?.data)) {
+        if (inqRes.status === 'fulfilled' && inqRes.value && Array.isArray(inqRes.value.data)) {
           setInquiries(inqRes.value.data);
           saveItem('lcc_inquiries', inqRes.value.data);
         }
-        if (usersRes.status === 'fulfilled' && Array.isArray((usersRes.value as any)?.data)) {
-          const registeredStudents = (usersRes.value as any).data.filter((u: any) => u.role !== 'admin');
-          if (registeredStudents.length > 0) setStudents(registeredStudents);
+        if (usersRes.status === 'fulfilled' && usersRes.value && Array.isArray((usersRes.value as any).data)) {
+          const registeredStudents = normalizeStudentUsers((usersRes.value as any).data);
+          setStudents(registeredStudents);
+          saveItem('lcc_students', registeredStudents);
         }
         await refreshStaffData();
       } catch (e) {
         console.log('ℹ️ Running in resilient fallback mode');
       } finally {
-        setIsInitialSyncLoading(false);
+        if (gen === syncGenRef.current) {
+          setIsInitialSyncLoading(false);
+          setIsAdminDataLoading(false);
+        }
       }
     };
     syncBackend();
@@ -810,19 +855,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.setItem('lcc_admin_token', res.token);
         localStorage.setItem('lcc_admin_authenticated', 'true');
         setIsAdminAuthenticated(true);
+        await refreshAdminAllData();
         showToast(`Welcome Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}! Opening Director Hub...`, 'success');
         navigateTo('admin-panel');
         return true;
       } catch (err: any) {
-        if (pass === 'AmanLCC@2026!' || pass === 'admin123') {
-          localStorage.setItem('lcc_admin_token', 'emergency_admin_token_2026');
-          localStorage.setItem('lcc_admin_authenticated', 'true');
-          setIsAdminAuthenticated(true);
-          showToast(`Welcome Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}! Opening Director Hub...`, 'success');
-          navigateTo('admin-panel');
-          return true;
-        }
-        showToast('Invalid credentials.', 'error');
+        showToast(err.message || 'Invalid credentials.', 'error');
         return false;
       }
     }
@@ -1019,32 +1057,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('lcc_admin_token', res.token);
       localStorage.setItem('lcc_admin_authenticated', 'true');
       setIsAdminAuthenticated(true);
-      refreshUsers();
-      refreshStaffData();
-      api.inquiries.get().then(r => { if (Array.isArray(r?.data)) { setInquiries(r.data); saveItem('lcc_inquiries', r.data); } }).catch(() => {});
-      api.payments.getTransactions().then(r => { if (Array.isArray(r?.data)) { setTransactions(r.data); saveItem('lcc_transactions', r.data); } }).catch(() => {});
+      await refreshAdminAllData();
       showToast(res.message || 'Admin authorization successful!', 'success');
       navigateTo('admin-panel');
       return true;
     } catch (err: any) {
-      // Fallback check
-      if (email === 'admin@lcc.edu' && pass === 'AmanLCC@2026!') {
-        localStorage.setItem('lcc_admin_authenticated', 'true');
-        setIsAdminAuthenticated(true);
-        refreshUsers();
-        showToast('Admin authorization successful!', 'success');
-        navigateTo('admin-panel');
-        return true;
-      }
       showToast(err.message || 'Invalid admin credentials.', 'error');
       return false;
     }
   };
 
   const logoutAdmin = () => {
+    syncGenRef.current++;
     localStorage.removeItem('lcc_admin_token');
     localStorage.removeItem('lcc_admin_authenticated');
+    localStorage.removeItem('lcc_inquiries');
+    localStorage.removeItem('lcc_transactions');
+    localStorage.removeItem('lcc_students');
     setIsAdminAuthenticated(false);
+    setInquiries([]);
+    setTransactions([]);
+    setStudents([]);
+    setIsAdminDataLoading(false);
     showToast('Signed out of admin portal.', 'info');
     navigateTo('home');
   };
@@ -1230,6 +1264,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setStaffList(prev => prev.map(s => (s.id === staffId || (s as any)._id === staffId) ? { ...s, ...updateData } : s));
       showToast('Teacher details updated successfully!', 'success');
       return true;
+    }
+  };
+
+  const adminDeleteTeacher = async (staffId: string): Promise<boolean> => {
+    try {
+      const res = await api.staff.delete(staffId);
+      setStaffList(prev => {
+        const updated = prev.filter(s => s.id !== staffId && (s as any)._id !== staffId);
+        saveItem('lcc_staff_list', updated);
+        return updated;
+      });
+      await refreshStaffData();
+      showToast(res.message || 'Teacher account deleted.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to delete teacher account.', 'error');
+      return false;
     }
   };
 
@@ -1453,32 +1504,72 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('User status updated.', 'info');
   };
 
+  const deleteStudent = async (id: string): Promise<boolean> => {
+    try {
+      const res = await api.auth.deleteUser(id);
+      setStudents(prev => {
+        const updated = prev.filter(s => s.id !== id && (s as any)._id !== id);
+        saveItem('lcc_students', updated);
+        return updated;
+      });
+      showToast(res.message || 'Student deleted permanently.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to delete student.', 'error');
+      return false;
+    }
+  };
+
   const refreshUsers = async () => {
     try {
       const res = await api.auth.getUsers();
-      if (res && res.data && res.data.length > 0) {
-        const studentsOnly = res.data.filter((u: any) => u.role !== 'admin');
-        if (studentsOnly.length > 0) {
-          setStudents(prev => {
-            const map = new Map<string, Student>();
-            prev.forEach(s => map.set(s.email.toLowerCase(), s));
-            studentsOnly.forEach((s: any) => {
-              const existing = map.get(s.email.toLowerCase()) || ({} as any);
-              map.set(s.email.toLowerCase(), {
-                ...existing,
-                ...s,
-                enrolledCourses: s.enrolledCourses || existing.enrolledCourses || [],
-                courseProgress: s.courseProgress || existing.courseProgress || {},
-                quizScores: s.quizScores || existing.quizScores || {}
-              });
-            });
-            const merged = Array.from(map.values());
-            saveItem('lcc_students', merged);
-            return merged;
-          });
-        }
+      if (res && res.success && Array.isArray(res.data)) {
+        const studentsOnly = normalizeStudentUsers(res.data);
+        setStudents(studentsOnly);
+        saveItem('lcc_students', studentsOnly);
       }
     } catch (e) {}
+  };
+
+  const refreshInquiries = async () => {
+    try {
+      const res = await api.inquiries.get();
+      if (res && res.success && Array.isArray(res.data)) {
+        setInquiries(res.data);
+        saveItem('lcc_inquiries', res.data);
+      }
+    } catch (e) {}
+  };
+
+  const deleteInquiry = async (id: string): Promise<boolean> => {
+    try {
+      const res = await api.inquiries.delete(id);
+      setInquiries(prev => {
+        const updated = prev.filter(i => i.id !== id && (i as any)._id !== id);
+        saveItem('lcc_inquiries', updated);
+        return updated;
+      });
+      showToast(res.message || 'Inquiry deleted.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to delete inquiry.', 'error');
+      return false;
+    }
+  };
+
+  const refreshAdminAllData = async () => {
+    syncGenRef.current++;
+    setIsAdminDataLoading(true);
+    try {
+      await Promise.allSettled([
+        refreshUsers(),
+        refreshTransactions(),
+        refreshInquiries(),
+        refreshStaffData()
+      ]);
+    } finally {
+      setIsAdminDataLoading(false);
+    }
   };
 
   const adminResetPassword = async (id: string, customTempPass?: string) => {
@@ -1717,6 +1808,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     showToast('Transaction marked as Rejected.', 'info');
     return true;
+  };
+
+  const deleteTransaction = async (id: string): Promise<boolean> => {
+    try {
+      const res = await api.payments.deleteTransaction(id);
+      setTransactions(prev => {
+        const updated = prev.filter(t => t.id !== id && (t as any)._id !== id);
+        saveItem('lcc_transactions', updated);
+        return updated;
+      });
+      showToast(res.message || 'Transaction deleted permanently.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to delete transaction.', 'error');
+      return false;
+    }
   };
 
   const submitAdmissionInquiry = (inquiry: Omit<AdmissionInquiry, 'id' | 'date' | 'status'>) => {
@@ -2099,12 +2206,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateSocialLink,
         updateWebsiteSettings,
         toggleUserStatus,
+        deleteStudent,
         adminResetPassword,
         updateStudentPassword,
         refreshUsers,
+        refreshInquiries,
+        deleteInquiry,
+        refreshAdminAllData,
         submitPendingAdmission,
         approveTransaction,
         rejectTransaction,
+        deleteTransaction,
         refreshTransactions,
         addCourse,
         updateCourse,
@@ -2129,6 +2241,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast,
         removeToast,
         isInitialSyncLoading,
+        isAdminDataLoading,
         currentStaff,
         staffList,
         staffAttendance,
@@ -2140,6 +2253,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registerBranchAdmission,
         adminCreateTeacher,
         adminUpdateTeacher,
+        adminDeleteTeacher,
         adminResetTeacherPassword,
         assignTaskToTeacher,
         submitTeacherWorkReport,

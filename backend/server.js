@@ -41,10 +41,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Middleware to ensure database connection on serverless invocations (only if disconnected)
+// Middleware to ensure database connection on serverless invocations (wait even if currently connecting)
 app.use(async (req, res, next) => {
   try {
-    if (mongoose.connection.readyState !== 1 && mongoose.connection.readyState !== 2) {
+    if (mongoose.connection.readyState !== 1) {
       await connectOnlineMongoDB();
     }
   } catch (e) {}
@@ -172,6 +172,25 @@ app.patch('/api/inquiries/:id', requireStaffOrAdmin, async (req, res) => {
     if (inq) inq.status = status;
     saveDB(db);
     res.json({ success: true, message: 'Inquiry status updated', data: inq });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.delete('/api/inquiries/:id', requireStaffOrAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (mongoose.connection.readyState === 1) {
+      const deleted = await InquiryModel.findOneAndDelete({
+        $or: [{ id }, { _id: mongoose.isValidObjectId(id) ? id : null }]
+      });
+      if (!deleted) return res.status(404).json({ success: false, message: 'Inquiry not found.' });
+      return res.json({ success: true, message: 'Inquiry deleted successfully.' });
+    }
+    const db = getDB();
+    db.inquiries = (db.inquiries || []).filter(i => i.id !== id && i._id !== id);
+    saveDB(db);
+    res.json({ success: true, message: 'Inquiry deleted successfully.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

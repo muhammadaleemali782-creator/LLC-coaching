@@ -1,11 +1,23 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { AdmissionInquiry } from '../../types';
-import { MessageSquare, Phone, Mail, CheckCircle2, Clock, User } from 'lucide-react';
+import { MessageSquare, Phone, Mail, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
+import { AdminSkeleton } from '../common/AdminSkeleton';
 
 export const InquiriesManager: React.FC = () => {
-  const { inquiries, setInquiries, showToast } = useApp();
+  const { inquiries, setInquiries, refreshInquiries, deleteInquiry, isAdminDataLoading, showToast } = useApp();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useEffect(() => {
+    refreshInquiries();
+  }, []);
+
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true);
+    await refreshInquiries();
+    setIsRefreshing(false);
+    showToast('Admission inquiries synced from MongoDB.', 'info');
+  };
 
   const handleStatusChange = async (id: string, status: 'New' | 'Contacted' | 'Enrolled') => {
     try {
@@ -13,24 +25,42 @@ export const InquiriesManager: React.FC = () => {
       setInquiries(prev => prev.map(i => i.id === id ? { ...i, status } : i));
       showToast(`Inquiry status marked as ${status}.`, 'success');
     } catch (e) {
-      setInquiries(prev => prev.map(i => i.id === id ? { ...i, status } : i));
-      showToast(`Inquiry status marked as ${status}.`, 'success');
+      showToast('Could not update inquiry status. Please retry.', 'error');
     }
+  };
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Delete inquiry from "${name}" permanently?`)) return;
+    await deleteInquiry(id);
   };
 
   return (
     <div className="space-y-6">
       
       {/* Header */}
-      <div>
-        <h2 className="text-xl font-black text-white flex items-center gap-2">
-          <MessageSquare className="w-6 h-6 text-blue-400" />
-          <span>Admission Desk & Student Counseling Inquiries</span>
-        </h2>
-        <p className="text-xs text-slate-400">Direct admission queries and parent phone inquiries submitted from the website.</p>
+      <div className="flex items-start sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-black text-white flex items-center gap-2">
+            <MessageSquare className="w-6 h-6 text-blue-400" />
+            <span>Admission Desk &amp; Student Counseling Inquiries</span>
+          </h2>
+          <p className="text-xs text-slate-400">Direct admission queries and parent phone inquiries submitted from the website.</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleManualRefresh}
+          disabled={isRefreshing}
+          className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-400' : ''}`} />
+          <span>Sync</span>
+        </button>
       </div>
 
-      {inquiries.length === 0 ? (
+      {isAdminDataLoading || isRefreshing ? (
+        <AdminSkeleton variant="cards" count={4} />
+      ) : inquiries.length === 0 ? (
         <div className="p-12 bg-slate-950 border border-slate-800 rounded-3xl text-center space-y-2">
           <p className="text-sm font-bold text-slate-400">No new admission inquiries submitted yet.</p>
           <p className="text-xs text-slate-600">When students or parents fill out the admission form, their inquiries will appear here in real time.</p>
@@ -97,9 +127,16 @@ export const InquiriesManager: React.FC = () => {
                   </button>
                   <button
                     onClick={() => handleStatusChange(inq.id, 'Enrolled')}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 text-[10px] font-bold"
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 text-[10px] font-bold cursor-pointer"
                   >
                     Enrolled
+                  </button>
+                  <button
+                    onClick={() => handleDelete(inq.id, inq.studentName)}
+                    className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
+                    title="Delete Inquiry"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

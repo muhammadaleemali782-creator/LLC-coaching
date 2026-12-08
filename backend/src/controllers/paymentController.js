@@ -428,6 +428,26 @@ export const getTransactions = async (req, res) => {
   }
 };
 
+export const deleteTransaction = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) return res.status(400).json({ success: false, message: 'Transaction ID is required.' });
+    if (mongoose.connection.readyState === 1) {
+      const deleted = await TransactionModel.findOneAndDelete({
+        $or: [{ id }, { _id: mongoose.isValidObjectId(id) ? id : null }]
+      });
+      if (!deleted) return res.status(404).json({ success: false, message: 'Transaction not found.' });
+      return res.json({ success: true, message: 'Transaction deleted permanently.' });
+    }
+    const db = getDB();
+    db.transactions = (db.transactions || []).filter(t => t.id !== id && t._id !== id);
+    saveDB(db);
+    return res.json({ success: true, message: 'Transaction deleted permanently.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 export const handleRazorpayWebhook = async (req, res) => {
   try {
     const signature = req.headers['x-razorpay-signature'];

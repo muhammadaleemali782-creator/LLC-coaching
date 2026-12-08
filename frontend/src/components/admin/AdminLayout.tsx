@@ -18,7 +18,8 @@ import {
   BookOpen,
   Bell,
   HelpCircle,
-  ArrowLeft
+  ArrowLeft,
+  IndianRupee
 } from 'lucide-react';
 import { Instagram } from '../SocialIcons';
 import { useApp } from '../../context/AppContext';
@@ -35,6 +36,7 @@ export type AdminTab =
   | 'notices'
   | 'inquiries'
   | 'users'
+  | 'fees'
   | 'ads'
   | 'reviews'
   | 'socials'
@@ -63,6 +65,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ activeTab, setActiveTa
     { id: 'notices', label: 'Notice Board & Alerts', icon: Bell, badge: null },
     { id: 'inquiries', label: 'Admission Inquiries', icon: HelpCircle, badge: 'Leads' },
     { id: 'users', label: 'Students Directory', icon: Users, badge: null },
+    { id: 'fees', label: 'Fee Collection & Sources', icon: IndianRupee, badge: 'Ledger' },
     { id: 'ads', label: 'Ads Campaign Manager', icon: Megaphone, badge: 'Active' },
     { id: 'reviews', label: 'Reviews Moderation', icon: MessageSquare, badge: 'New' },
     { id: 'socials', label: 'Social Media Handles', icon: Share2, badge: null },
