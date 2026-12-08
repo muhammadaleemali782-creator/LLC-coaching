@@ -15,8 +15,8 @@ const getAuthHeader = (): Record<string, string> => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
-// Generic fetcher with JSON handling and timeout
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+// Generic fetcher with JSON handling, 503 cold-start retry, and timeout
+async function request<T>(endpoint: string, options: RequestInit = {}, attempt = 0): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
   const customHeaders = (options.headers as Record<string, string>) || {};
   const headers: Record<string, string> = {
@@ -27,6 +27,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   try {
     const res = await fetch(url, { ...options, headers });
+    if (res.status === 503 && attempt < 2) {
+      await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+      return request<T>(endpoint, options, attempt + 1);
+    }
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
       const err: any = new Error(`Server connection unavailable (${res.status})`);

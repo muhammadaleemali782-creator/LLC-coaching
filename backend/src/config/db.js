@@ -736,14 +736,25 @@ export const connectOnlineMongoDB = async () => {
 
   if (!cachedPromise) {
     const opts = {
-      serverSelectionTimeoutMS: 9000,
-      connectTimeoutMS: 9000,
+      serverSelectionTimeoutMS: 7000,
+      connectTimeoutMS: 7000,
       socketTimeoutMS: 20000,
+      maxPoolSize: 5,
+      minPoolSize: 0,
       family: 4,
       bufferCommands: false
     };
 
-    cachedPromise = mongoose.connect(mongoUri, opts)
+    const connectWithRetry = async () => {
+      try {
+        return await mongoose.connect(mongoUri, opts);
+      } catch (firstErr) {
+        await new Promise(r => setTimeout(r, 400));
+        return await mongoose.connect(mongoUri, opts);
+      }
+    };
+
+    cachedPromise = connectWithRetry()
       .then(async (m) => {
         lastMongoError = null;
         console.log('🍃 [ONLINE CLOUD MONGODB] Connected successfully to MongoDB Atlas Cloud Database!');
