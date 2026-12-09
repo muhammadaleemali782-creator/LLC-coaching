@@ -5,7 +5,6 @@ import { Plus, Edit3, Trash2, Heart, MessageCircle, ExternalLink, Save, X } from
 import { Instagram } from '../SocialIcons';
 import { ImageUploaderInput } from '../common/ImageUploaderInput';
 import { extractThumbnailFromUrl } from '../../utils/mediaExtractor';
-import { INITIAL_INSTAGRAM_POSTS } from '../../data/initialData';
 
 export const InstagramManager: React.FC = () => {
   const { instagramPosts, addInstagramPost, updateInstagramPost, deleteInstagramPost, showToast } = useApp();
@@ -16,8 +15,8 @@ export const InstagramManager: React.FC = () => {
   const [newPost, setNewPost] = useState<Partial<InstagramPost>>({
     caption: '',
     imageUrl: '',
-    likes: 1250,
-    comments: 48,
+    likes: 0,
+    comments: 0,
     postUrl: '',
     timestamp: 'Just now'
   });
@@ -204,16 +203,6 @@ export const InstagramManager: React.FC = () => {
               className="px-6 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-black uppercase tracking-wider cursor-pointer shadow-lg"
             >
               Add New Post / Reel
-            </button>
-            <button
-              onClick={async () => {
-                for (const p of INITIAL_INSTAGRAM_POSTS) {
-                  await addInstagramPost(p);
-                }
-              }}
-              className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
-            >
-              Restore Sample Feed
             </button>
           </div>
         </div>

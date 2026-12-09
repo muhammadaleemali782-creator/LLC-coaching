@@ -57,7 +57,7 @@ export const YouTubeManager: React.FC = () => {
     targetClass: 'Class 10',
     playlistName: '',
     instructor: websiteSettings?.directorName || 'Aman Singh Gautam',
-    views: '150 views'
+    views: ''
   });
 
   const handleNewUrlChange = (url: string) => {
@@ -134,7 +134,7 @@ export const YouTubeManager: React.FC = () => {
       playlistName: newVideo.playlistName.trim(),
       instructor: newVideo.instructor,
       isFeatured: true,
-      views: newVideo.views || '150 views'
+      views: newVideo.views || ''
     } as any);
 
     setIsAdding(false);
@@ -148,7 +148,7 @@ export const YouTubeManager: React.FC = () => {
       targetClass: 'Class 10',
       playlistName: '',
       instructor: websiteSettings?.directorName || 'Aman Singh Gautam',
-      views: '150 views'
+      views: ''
     });
     showToast(`${platform.toUpperCase()} video lecture published!`, 'success');
   };
@@ -173,7 +173,7 @@ export const YouTubeManager: React.FC = () => {
         playlistName: (editingVideo.playlistName || '').trim(),
         instructor: editingVideo.instructor,
         duration: editingVideo.duration,
-        views: editingVideo.views || '150 views',
+        views: editingVideo.views || '',
         videoId,
         youtubeId: videoId,
         thumbnail

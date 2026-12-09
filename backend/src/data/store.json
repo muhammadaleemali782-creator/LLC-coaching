@@ -13,50 +13,7 @@
     }
   ],
   "otpSessions": [],
-  "ads": [
-    {
-      "id": "ad-hero-1",
-      "title": "\ud83c\udfaf Special 75% Early-Bird Scholarship Test (2026\u201327 Batch)",
-      "description": "Register for Sunday All-India Merit Assessment & Win up to 100% Tuition Fee Waiver.",
-      "imageUrl": "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=80",
-      "destinationUrl": "#admission-section",
-      "placement": "hero_top",
-      "badge": "PROMOTED \u2022 ADMISSION 2026",
-      "isActive": true,
-      "priority": 1,
-      "startDate": "2026-08-01",
-      "endDate": "2026-12-31",
-      "clicks": 142
-    },
-    {
-      "id": "ad-vault-1",
-      "title": "\ud83d\udcbb Complete Tally Prime + GST Pro Master Certification Kit",
-      "description": "Get ISO certified Diploma with 100% hands-on live project accounting training.",
-      "imageUrl": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80",
-      "destinationUrl": "#courses-section",
-      "placement": "study_vault",
-      "badge": "SPONSORED DIPLOMA",
-      "isActive": true,
-      "priority": 2,
-      "startDate": "2026-08-01",
-      "endDate": "2026-12-31",
-      "clicks": 89
-    },
-    {
-      "id": "ad-feed-1",
-      "title": "\ud83d\udde3\ufe0f English Fluency & Stage Public Speaking Bootcamp",
-      "description": "Overcome stage fright in 30 days with daily interactive GD sessions led by Aman Singh Gautam.",
-      "imageUrl": "./assets/debate.jpg",
-      "destinationUrl": "#courses-section",
-      "placement": "between_sections",
-      "badge": "FEATURED PROGRAM",
-      "isActive": true,
-      "priority": 3,
-      "startDate": "2026-08-01",
-      "endDate": "2026-12-31",
-      "clicks": 67
-    }
-  ],
+  "ads": [],
   "studyMaterials": [
     {
       "id": "mat-good-manners",
@@ -70,7 +27,7 @@
       "isPremium": false,
       "fileType": "pdf",
       "dateAdded": "2026-09-20",
-      "downloadsCount": 120,
+      "downloadsCount": 0,
       "previewContent": "Essential manners, polite phrases, greeting protocols, and social etiquette guidelines for students."
     },
     {
@@ -85,8 +42,8 @@
       "isPremium": false,
       "fileType": "pdf",
       "dateAdded": "2026-09-20",
-      "downloadsCount": 95,
-      "previewContent": "Comprehensive theoretical notes, formula derivations, and board sample questions."
+      "downloadsCount": 0,
+      "previewContent": "Daily English vocabulary list and usage guidelines for students."
     }
   ],
   "videos": [
@@ -99,7 +56,7 @@
       "youtubeId": "65m6YcL0HjE",
       "thumbnail": "https://img.youtube.com/vi/65m6YcL0HjE/hqdefault.jpg",
       "duration": "01:00",
-      "views": "150 views",
+      "views": "",
       "subject": "Civics & Indian Constitution",
       "targetClass": "Class 1\u201312",
       "instructor": "Aman Singh Gautam (Director)",
@@ -115,7 +72,7 @@
       "youtubeId": "t1a9Kmd_cS8",
       "thumbnail": "https://img.youtube.com/vi/t1a9Kmd_cS8/hqdefault.jpg",
       "duration": "12:45",
-      "views": "230 views",
+      "views": "",
       "subject": "Spoken English & Grammar",
       "targetClass": "Class 1\u201312",
       "instructor": "Aman Singh Gautam (Director)",
@@ -125,35 +82,7 @@
       "isFeatured": true
     }
   ],
-  "reviews": [
-    {
-      "id": "rev-1",
-      "studentName": "Rohan Gupta",
-      "studentClass": "Class 10 (Scored 98.4%)",
-      "rating": 5,
-      "comment": "Aman Sir\u2019s mathematics doubt clinics changed everything for me. His formula derivation sheets made trigonometry so simple!",
-      "status": "approved",
-      "date": "2026-08-14"
-    },
-    {
-      "id": "rev-2",
-      "studentName": "Simran Kaur",
-      "studentClass": "Computer DCA Diploma Scholar",
-      "rating": 5,
-      "comment": "The 1:1 computer lab practice at L.C.C. gave me hands-on skills in Tally and Excel. I got my first accountant job right after my diploma.",
-      "status": "approved",
-      "date": "2026-08-11"
-    },
-    {
-      "id": "rev-3",
-      "studentName": "Priya Sharma",
-      "studentClass": "Spoken English Batch",
-      "rating": 5,
-      "comment": "I was always afraid of speaking on stage. The daily debate sessions and group discussions completely removed my hesitation!",
-      "status": "approved",
-      "date": "2026-08-09"
-    }
-  ],
+  "reviews": [],
   "socialLinks": [
     {
       "id": "soc-yt",

@@ -260,10 +260,12 @@ export const YouTubeSection: React.FC = () => {
 
                     <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
                       <span className="font-bold text-slate-700 dark:text-slate-300">By {vid.instructor}</span>
-                      <span className="flex items-center gap-1">
-                        <Eye className="w-3.5 h-3.5" />
-                        {formatViewCount(vid.views)}
-                      </span>
+                      {vid.views && (
+                        <span className="flex items-center gap-1">
+                          <Eye className="w-3.5 h-3.5" />
+                          {formatViewCount(vid.views)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

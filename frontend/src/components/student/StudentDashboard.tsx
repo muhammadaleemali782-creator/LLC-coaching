@@ -682,39 +682,14 @@ export const StudentDashboard: React.FC = () => {
                             if (foundVid) {
                               setSelectedVideoForPlayer(foundVid);
                             } else {
-                              setSelectedVideoForPlayer({
-                                id: item.itemId,
-                                title: item.title,
-                                subject: item.subject || 'Lecture',
-                                targetClass: item.targetClass || 'All Classes',
-                                duration: item.duration || '15 min',
-                                instructor: `Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}`,
-                                thumbnail: './logo.jpg',
-                                youtubeUrl: videos[0]?.youtubeUrl || 'https://www.youtube.com/watch?v=t1a9Kmd_cS8',
-                                views: '120 views',
-                                dateAdded: '2026-09-01'
-                              });
+                              showToast('This video lecture is no longer available.', 'info');
                             }
                           } else {
                             const foundMat = studyMaterials.find(m => m.id === item.itemId);
                             if (foundMat) {
                               setSelectedDocForPreview(foundMat);
                             } else {
-                              setSelectedDocForPreview({
-                                id: item.itemId,
-                                title: item.title,
-                                category: 'pdf_notes',
-                                targetClass: item.targetClass || 'Class 10',
-                                subject: item.subject || 'Notes',
-                                chapter: 'Curriculum Unit',
-                                pages: item.pages || 5,
-                                downloadUrl: './assets/sample_notes.pdf',
-                                isPremium: false,
-                                fileType: 'pdf',
-                                dateAdded: '2026-09-01',
-                                downloadsCount: 50,
-                                previewContent: `Official study material for ${item.title}.`
-                              });
+                              showToast('This study document is no longer available.', 'info');
                             }
                           }
                         }}

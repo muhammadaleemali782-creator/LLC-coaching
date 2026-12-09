@@ -131,7 +131,7 @@ export const INITIAL_STUDY_MATERIALS: StudyMaterial[] = [
     isPremium: false,
     fileType: 'pdf',
     dateAdded: '2026-09-20',
-    downloadsCount: 120,
+    downloadsCount: 0,
     previewContent: 'Essential manners, polite phrases, greeting protocols, and social etiquette guidelines for students.'
   },
   {
@@ -146,8 +146,8 @@ export const INITIAL_STUDY_MATERIALS: StudyMaterial[] = [
     isPremium: false,
     fileType: 'pdf',
     dateAdded: '2026-09-20',
-    downloadsCount: 95,
-    previewContent: 'Comprehensive theoretical notes, formula derivations, and board sample questions.'
+    downloadsCount: 0,
+    previewContent: 'Daily English vocabulary list and usage guidelines for students.'
   }
 ];
 
@@ -280,7 +280,7 @@ export const INITIAL_VIDEOS: VideoLecture[] = [
     videoUrl: 'https://youtube.com/shorts/65m6YcL0HjE?si=E6Zu-KORO1JrtbKc',
     thumbnail: 'https://img.youtube.com/vi/65m6YcL0HjE/hqdefault.jpg',
     instructor: 'Director Aman Singh Gautam',
-    views: '150 views',
+    views: '',
     isFeatured: true,
     notesPdfUrl: '#'
   },
@@ -296,54 +296,13 @@ export const INITIAL_VIDEOS: VideoLecture[] = [
     videoUrl: 'https://www.youtube.com/watch?v=t1a9Kmd_cS8',
     thumbnail: 'https://img.youtube.com/vi/t1a9Kmd_cS8/hqdefault.jpg',
     instructor: 'Director Aman Singh Gautam',
-    views: '230 views',
+    views: '',
     isFeatured: true,
     notesPdfUrl: '#'
   }
 ];
 
-export const INITIAL_INSTAGRAM_POSTS: InstagramPost[] = [
-  {
-    id: 'insta-1',
-    title: 'Celebration of District Toppers at L.C.C. Annual Felicitation Day! Proud moments ❤️🎉',
-    likes: '1,420',
-    comments: '88',
-    imageUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=600&auto=format&fit=crop&q=80',
-    postUrl: 'https://instagram.com',
-    type: 'post',
-    date: '2 days ago'
-  },
-  {
-    id: 'insta-2',
-    title: 'Class 10 Science Live Experiment: Elephant Toothpaste & Exothermic Reactions in Lab! 🧪💥',
-    likes: '3,890',
-    comments: '215',
-    imageUrl: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=600&auto=format&fit=crop&q=80',
-    postUrl: 'https://instagram.com',
-    type: 'reel',
-    date: '4 days ago'
-  },
-  {
-    id: 'insta-3',
-    title: 'Confidence speaks! English Speaking students debating enthusiastically on Stage 🎤✨',
-    likes: '2,110',
-    comments: '64',
-    imageUrl: 'https://images.unsplash.com/photo-1577495508048-b635879837f1?w=600&auto=format&fit=crop&q=80',
-    postUrl: 'https://instagram.com',
-    type: 'reel',
-    date: '1 week ago'
-  },
-  {
-    id: 'insta-4',
-    title: 'Computer Lab in full swing! Students creating interactive web pages and Tally ledgers 💻🚀',
-    likes: '950',
-    comments: '42',
-    imageUrl: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&auto=format&fit=crop&q=80',
-    postUrl: 'https://instagram.com',
-    type: 'post',
-    date: '2 weeks ago'
-  }
-];
+export const INITIAL_INSTAGRAM_POSTS: InstagramPost[] = [];
 
 export const INITIAL_GALLERY: GalleryItem[] = ADMIN_GALLERY_ITEMS;
 

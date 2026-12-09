@@ -66,8 +66,8 @@ export const BooksPdfManager: React.FC = () => {
     }
     return {
       isDrive: false,
-      downloadUrl: url || './assets/sample_notes.pdf',
-      previewUrl: url || './assets/sample_notes.pdf'
+      downloadUrl: url,
+      previewUrl: url
     };
   };
 
@@ -83,8 +83,13 @@ export const BooksPdfManager: React.FC = () => {
       showToast('Please provide PDF title and subject.', 'warning');
       return;
     }
+    const rawPdfSource = (newPdf.googleDriveUrl || newPdf.downloadUrl || '').trim();
+    if (!rawPdfSource) {
+      showToast('Please upload a PDF file or paste a Google Drive / PDF link.', 'warning');
+      return;
+    }
 
-    const { isDrive, downloadUrl } = processDriveLink(newPdf.googleDriveUrl || newPdf.downloadUrl || '');
+    const { isDrive, downloadUrl } = processDriveLink(rawPdfSource);
 
     await addStudyMaterial({
       title: newPdf.title,

@@ -55,16 +55,16 @@ export const extractVideoId = (url: string, platform?: VideoPlatform): string =>
  * Standardizes view count presentation (never displays raw 0 or broken text)
  */
 export const formatViewCount = (views: any): string => {
-  if (views === null || views === undefined || views === '') return '150+ views';
+  if (views === null || views === undefined || views === '') return '';
   const str = String(views).trim();
-  if (str === '0' || str === '0 views') return '150+ views';
+  if (str === '0' || str === '0 views') return '';
   if (/views?$/i.test(str)) return str;
   const num = Number(str.replace(/[^0-9.]/g, ''));
   if (!isNaN(num) && num > 0) {
     if (num >= 1000) return `${(num / 1000).toFixed(1)}K views`;
     return `${num} views`;
   }
-  return str.length > 0 ? `${str} views` : '150+ views';
+  return str.length > 0 ? `${str} views` : '';
 };
 
 /**

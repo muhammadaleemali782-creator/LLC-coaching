@@ -528,7 +528,7 @@ const defaultData = {
       isPremium: false,
       fileType: 'pdf',
       dateAdded: '2026-09-20',
-      downloadsCount: 120,
+      downloadsCount: 0,
       previewContent: 'Essential manners, polite phrases, greeting protocols, and social etiquette guidelines for students.'
     },
     {
@@ -543,8 +543,8 @@ const defaultData = {
       isPremium: false,
       fileType: 'pdf',
       dateAdded: '2026-09-20',
-      downloadsCount: 95,
-      previewContent: 'Comprehensive theoretical notes, formula derivations, and board sample questions.'
+      downloadsCount: 0,
+      previewContent: 'Daily English vocabulary list and usage guidelines for students.'
     }
   ],
   videos: [
@@ -559,7 +559,7 @@ const defaultData = {
       videoId: '65m6YcL0HjE',
       thumbnail: 'https://img.youtube.com/vi/65m6YcL0HjE/hqdefault.jpg',
       instructor: 'Aman Singh Gautam (Director)',
-      views: '150 views',
+      views: '',
       isFeatured: true
     },
     {
@@ -573,7 +573,7 @@ const defaultData = {
       videoId: 't1a9Kmd_cS8',
       thumbnail: 'https://img.youtube.com/vi/t1a9Kmd_cS8/hqdefault.jpg',
       instructor: 'Aman Singh Gautam (Director)',
-      views: '230 views',
+      views: '',
       isFeatured: true
     }
   ],
@@ -597,61 +597,8 @@ const defaultData = {
       badgeText: 'EXAM ALERT'
     }
   ],
-  gallery: [
-    {
-      id: 'gal-1',
-      title: 'Annual Felicitation & Merit Award Ceremony 2026',
-      category: 'toppers',
-      imageUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80',
-      date: 'July 2026',
-      description: 'Awarding gold medals and scholarships to 10th and 12th board state rankers.'
-    },
-    {
-      id: 'gal-2',
-      title: 'Interactive Smart Classroom in Session',
-      category: 'classroom',
-      imageUrl: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800&auto=format&fit=crop&q=80',
-      date: 'August 2026',
-      description: 'Modern digital smart boards making concepts vivid and clear.'
-    },
-    {
-      id: 'gal-3',
-      title: 'High-Tech DCA Computer & Tally Lab',
-      category: 'lab',
-      imageUrl: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-      date: 'August 2026',
-      description: 'Dedicated high-speed PC workstations with real-world accounting software.'
-    }
-  ],
-  instagramPosts: [
-    {
-      id: 'ig-1',
-      imageUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80',
-      caption: 'Celebration of District Toppers at L.C.C. Annual Felicitation Day! Proud moments ❤️🎉',
-      likes: 1420,
-      comments: 88,
-      postUrl: 'https://instagram.com/lcc_coaching_official',
-      timestamp: '2 days ago'
-    },
-    {
-      id: 'ig-2',
-      imageUrl: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-      caption: 'Hands-on practical session in our advanced computer lab! Students mastering Tally Prime & GST Billing. 💻✨',
-      likes: 980,
-      comments: 42,
-      postUrl: 'https://instagram.com/lcc_coaching_official',
-      timestamp: '4 days ago'
-    },
-    {
-      id: 'ig-3',
-      imageUrl: 'https://images.unsplash.com/photo-1577495508048-b635879837f1?w=800&auto=format&fit=crop&q=80',
-      caption: 'Spoken English stage debate on "AI in Modern Education" by Aman Singh Gautam. Great energy in class today! 🔥🎙️',
-      likes: 1250,
-      comments: 67,
-      postUrl: 'https://instagram.com/lcc_coaching_official',
-      timestamp: '1 week ago'
-    }
-  ],
+  gallery: [],
+  instagramPosts: [],
   syllabus: [
     {
       id: 'syl-10-sci',
@@ -682,64 +629,8 @@ const defaultData = {
       ]
     }
   ],
-  ads: [
-    {
-      id: 'ad-hero-1',
-      title: '🎯 Special 75% Early-Bird Scholarship Test (2026–27 Batch)',
-      description: 'Register for Sunday All-India Merit Assessment & Win up to 100% Tuition Fee Waiver.',
-      imageUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=80',
-      destinationUrl: '#admission-section',
-      placement: 'hero_top',
-      badge: 'PROMOTED • ADMISSION 2026',
-      isActive: true,
-      priority: 1,
-      clicks: 142
-    },
-    {
-      id: 'ad-vault-1',
-      title: '💻 Complete Tally Prime + GST Pro Master Certification Kit',
-      description: 'Get ISO certified Diploma with 100% hands-on live project accounting training.',
-      imageUrl: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-      destinationUrl: '#courses-section',
-      placement: 'study_vault',
-      badge: 'SPONSORED DIPLOMA',
-      isActive: true,
-      priority: 2,
-      clicks: 89
-    },
-    {
-      id: 'ad-feed-1',
-      title: '🗣️ English Fluency & Stage Public Speaking Bootcamp',
-      description: 'Overcome stage fright in 30 days with daily interactive GD sessions led by Aman Singh Gautam.',
-      imageUrl: 'https://images.unsplash.com/photo-1577495508048-b635879837f1?w=800&auto=format&fit=crop&q=80',
-      destinationUrl: '#courses-section',
-      placement: 'between_sections',
-      badge: 'FEATURED PROGRAM',
-      isActive: true,
-      priority: 3,
-      clicks: 67
-    }
-  ],
-  reviews: [
-    {
-      id: 'rev-1',
-      studentName: 'Rohan Gupta',
-      studentClass: 'Class 10 (Scored 98.4%)',
-      rating: 5,
-      comment: 'Aman Sir’s mathematics doubt clinics changed everything for me. His formula derivation sheets made trigonometry so simple!',
-      status: 'approved',
-      date: '2026-08-14'
-    },
-    {
-      id: 'rev-2',
-      studentName: 'Simran Kaur',
-      studentClass: 'Computer DCA Diploma Scholar',
-      rating: 5,
-      comment: 'The 1:1 computer lab practice at L.C.C. gave me hands-on skills in Tally and Excel. I got my first accountant job right after my diploma.',
-      status: 'approved',
-      date: '2026-08-11'
-    }
-  ],
+  ads: [],
+  reviews: [],
   socialLinks: [
     { id: 'soc-yt', platform: 'youtube', label: 'YouTube Channel', url: 'https://youtube.com/@lcc-coaching', isEnabled: true },
     { id: 'soc-ig', platform: 'instagram', label: 'Instagram Handle', url: 'https://instagram.com/lcc_coaching_official', isEnabled: true },
@@ -838,6 +729,24 @@ export const connectOnlineMongoDB = async () => {
     cachedPromise = connectWithRetry()
       .then(async (m) => {
         lastMongoError = null;
+        if (!global.__lccFakePurged) {
+          global.__lccFakePurged = true;
+          try {
+            await Promise.allSettled([
+              ReviewModel.deleteMany({ id: { $in: ['rev-1', 'rev-2', 'rev-3'] } }),
+              AdModel.deleteMany({ id: { $in: ['ad-hero-1', 'ad-vault-1', 'ad-feed-1'] } }),
+              GalleryModel.deleteMany({ id: { $in: ['gal-1', 'gal-2', 'gal-3'] } }),
+              InstagramModel.deleteMany({
+                $or: [
+                  { id: { $in: ['ig-1', 'ig-2', 'ig-3', 'insta-1', 'insta-2', 'insta-3', 'insta-4', 'ig-1796735622118', 'ig-1796735621599'] } },
+                  { caption: { $regex: 'Celebration of District Toppers at L.C.C.|Elephant Toothpaste' } }
+                ]
+              }),
+              VideoModel.updateMany({ views: { $in: ['150 views', '230 views', '120 views', '150+ views'] } }, { $set: { views: '' } }),
+              StudyMaterialModel.updateMany({ id: { $in: ['mat-good-manners', 'mat-vocabulary-list'] }, downloadsCount: { $in: [120, 95] } }, { $set: { downloadsCount: 0 } })
+            ]);
+          } catch {}
+        }
         console.log('🍃 [ONLINE CLOUD MONGODB] Connected successfully to MongoDB Atlas Cloud Database!');
         try {
           // Fast check: skip 15 serial seed queries on already-initialized cluster

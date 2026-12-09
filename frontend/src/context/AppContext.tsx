@@ -241,74 +241,9 @@ export interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const INITIAL_ADS: Advertisement[] = [
-  {
-    id: 'ad-hero-1',
-    title: '🎯 Special 75% Early-Bird Scholarship Test (2026–27 Batch)',
-    description: 'Register for Sunday All-India Merit Assessment & Win up to 100% Tuition Fee Waiver.',
-    imageUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=80',
-    destinationUrl: '#admission-section',
-    placement: 'hero_top',
-    badge: 'PROMOTED • ADMISSION 2026',
-    isActive: true,
-    priority: 1,
-    clicks: 142
-  },
-  {
-    id: 'ad-vault-1',
-    title: '💻 Complete Tally Prime + GST Pro Master Certification Kit',
-    description: 'Get ISO certified Diploma with 100% hands-on live project accounting training.',
-    imageUrl: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-    destinationUrl: '#courses-section',
-    placement: 'study_vault',
-    badge: 'SPONSORED DIPLOMA',
-    isActive: true,
-    priority: 2,
-    clicks: 89
-  },
-  {
-    id: 'ad-feed-1',
-    title: '🗣️ English Fluency & Stage Public Speaking Bootcamp',
-    description: 'Overcome stage fright in 30 days with daily interactive GD sessions led by Aman Singh Gautam.',
-    imageUrl: 'https://images.unsplash.com/photo-1577495508048-b635879837f1?w=800&auto=format&fit=crop&q=80',
-    destinationUrl: '#courses-section',
-    placement: 'between_sections',
-    badge: 'FEATURED PROGRAM',
-    isActive: true,
-    priority: 3,
-    clicks: 67
-  }
-];
+const INITIAL_ADS: Advertisement[] = [];
 
-const INITIAL_REVIEWS: Review[] = [
-  {
-    id: 'rev-1',
-    studentName: 'Rohan Gupta',
-    studentClass: 'Class 10 (Scored 98.4%)',
-    rating: 5,
-    comment: 'Aman Sir’s mathematics doubt clinics changed everything for me. His formula derivation sheets made trigonometry so simple!',
-    status: 'approved',
-    date: '2026-08-14'
-  },
-  {
-    id: 'rev-2',
-    studentName: 'Simran Kaur',
-    studentClass: 'Computer DCA Diploma Scholar',
-    rating: 5,
-    comment: 'The 1:1 computer lab practice at L.C.C. gave me hands-on skills in Tally and Excel. I got my first accountant job right after my diploma.',
-    status: 'approved',
-    date: '2026-08-11'
-  },
-  {
-    id: 'rev-3',
-    studentName: 'Priya Sharma',
-    studentClass: 'Spoken English Batch',
-    rating: 5,
-    comment: 'I was always afraid of speaking on stage. The daily debate sessions and group discussions completely removed my hesitation!',
-    status: 'approved',
-    date: '2026-08-09'
-  }
-];
+const INITIAL_REVIEWS: Review[] = [];
 
 const INITIAL_SOCIALS: SocialLink[] = [
   { id: 'soc-yt', platform: 'youtube', label: 'YouTube Channel', url: 'https://youtube.com/@lcc-coaching', isEnabled: true },
@@ -337,7 +272,7 @@ const INITIAL_SETTINGS: WebsiteSettings = {
   heroBadgeText: "INDIA'S TOP RATED COACHING & EDTECH",
   allowStudentReviews: true,
   maintenanceMode: false,
-  razorpayKeyId: 'rzp_test_lcc_coaching',
+  razorpayKeyId: '',
   visualOverrides: {},
   sectionOrder: [],
   enableScreenshotProtection: true
@@ -406,14 +341,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleaned = (saved || []).filter(v => v.id === 'v-1789836144774' || v.id.startsWith('v-17') || (v.id !== 'vid-1' && v.id !== 'vid-2' && v.id !== 'vid-3' && v.id !== 'vid-4' && v.id !== 'vid-5' && v.id !== 'v-1' && v.id !== 'v-2' && v.id !== 'v-3' && v.id !== 'v-4' && v.id !== 'v-5'));
     const source = cleaned.length > 0 ? cleaned : INITIAL_VIDEOS;
     const normalized = source.map(v => {
-      if (v.videoId === '65m6YcL0HjE' || (v.title && v.title.toLowerCase().includes('constitution'))) {
-        return { ...v, views: '150 views', instructor: 'Director Aman Singh Gautam' };
+      if (v.videoId === '65m6YcL0HjE' || v.videoId === 't1a9Kmd_cS8' || (v.title && (v.title.toLowerCase().includes('constitution') || v.title.toLowerCase().includes('this that')))) {
+        return { ...v, views: v.views === '150 views' || v.views === '230 views' ? '' : (v.views || ''), instructor: 'Director Aman Singh Gautam' };
       }
-      if (v.videoId === 't1a9Kmd_cS8' || (v.title && v.title.toLowerCase().includes('this that'))) {
-        return { ...v, views: '230 views', instructor: 'Director Aman Singh Gautam' };
-      }
-      if (!v.views || v.views === '0' || v.views === '0 views' || v.views === '1.2K' || v.views === '1.2K views') {
-        return { ...v, views: '150+ views' };
+      if (v.views === '150+ views' || v.views === '150 views' || v.views === '230 views' || v.views === '1.2K' || v.views === '1.2K views') {
+        return { ...v, views: '' };
       }
       return v;
     });
@@ -421,10 +353,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return normalized;
   });
   const [instagramPosts, setInstagramPosts] = useState<InstagramPost[]>(() => {
-    const saved = loadSaved<InstagramPost[]>('lcc_instagram', []);
-    return saved && saved.length > 0 ? saved : INITIAL_INSTAGRAM_POSTS;
+    const fakeIgIds = new Set(['ig-1', 'ig-2', 'ig-3', 'insta-1', 'insta-2', 'insta-3', 'insta-4', 'ig-1796735622118', 'ig-1796735621599']);
+    return loadSaved<InstagramPost[]>('lcc_instagram', INITIAL_INSTAGRAM_POSTS).filter(p => p && !fakeIgIds.has(p.id));
   });
-  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(() => loadSaved('lcc_gallery', INITIAL_GALLERY));
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(() => {
+    const fakeGalIds = new Set(['gal-1', 'gal-2', 'gal-3']);
+    const cleaned = loadSaved<GalleryItem[]>('lcc_gallery', INITIAL_GALLERY).filter(g => g && !fakeGalIds.has(g.id));
+    return cleaned.length > 0 ? cleaned : INITIAL_GALLERY;
+  });
   const [students, setStudents] = useState<Student[]>(() => {
     const fakeIds = new Set(['stu-demo', 'stu-2', 'usr-student-1']);
     return loadSaved<Student[]>('lcc_students', []).filter(
@@ -439,8 +375,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     loadSaved<AdmissionInquiry[]>('lcc_inquiries', []).filter(i => i && i.studentName !== 'PW Contact Verify')
   );
   const [mockTests, setMockTests] = useState<MockTest[]>(INITIAL_MOCK_TESTS);
-  const [ads, setAds] = useState<Advertisement[]>(() => loadSaved('lcc_ads', INITIAL_ADS));
-  const [reviews, setReviews] = useState<Review[]>(() => loadSaved('lcc_reviews', INITIAL_REVIEWS));
+  const [ads, setAds] = useState<Advertisement[]>(() => {
+    const fakeAdIds = new Set(['ad-hero-1', 'ad-vault-1', 'ad-feed-1']);
+    return loadSaved<Advertisement[]>('lcc_ads', INITIAL_ADS).filter(a => a && !fakeAdIds.has(a.id));
+  });
+  const [reviews, setReviews] = useState<Review[]>(() => {
+    const fakeRevIds = new Set(['rev-1', 'rev-2', 'rev-3']);
+    return loadSaved<Review[]>('lcc_reviews', INITIAL_REVIEWS).filter(r => r && !fakeRevIds.has(r.id));
+  });
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() => loadSaved('lcc_social_links', INITIAL_SOCIALS));
   const [websiteSettings, setWebsiteSettings] = useState<WebsiteSettings>(() => {
     const saved = loadSaved<WebsiteSettings>('lcc_website_settings', INITIAL_SETTINGS);
@@ -490,8 +432,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedVideoForPlayer, setSelectedVideoForPlayerState] = useState<VideoLecture | null>(null);
   const setSelectedVideoForPlayer = useCallback((vid: VideoLecture | null) => {
     if (vid) {
-      const raw = String(vid.views || '150 views').replace(/[^0-9]/g, '');
-      const count = parseInt(raw, 10) || 150;
+      const raw = String(vid.views || '0 views').replace(/[^0-9]/g, '');
+      const count = parseInt(raw, 10) || 0;
       const updatedViews = `${count + 1} views`;
       const updated = { ...vid, views: updatedViews };
       setVideos(prev => {
@@ -1003,42 +945,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(err.message || 'Invalid email or password.', 'error');
         return false;
       }
-      const localMatch = students.find(s => s.email.toLowerCase() === cleanEmail);
-      if (localMatch) {
-        setCurrentStudent(localMatch);
-        localStorage.setItem('lcc_student_session', JSON.stringify(localMatch));
-        if (handlePostAuthResume(localMatch.name)) {
-          return true;
-        }
-        showToast(`Welcome back, ${localMatch.name}!`, 'success');
-        navigateTo('student-portal');
-        return true;
-      }
-      if (cleanEmail === 'student@lcc.edu' || cleanEmail.includes('@') && pass.length >= 4) {
-        const isDemoStudent = cleanEmail === 'student@lcc.edu';
-        const studentTxns = transactions.filter(t => t.studentEmail?.toLowerCase() === cleanEmail);
-        const approvedCourses = studentTxns.filter(t => t.status === 'Completed').map(t => t.courseId).filter(Boolean);
-        const pendingTxn = studentTxns.find(t => t.status === 'Pending Verification' || t.status === 'Pending');
-
-        const demoStudent: Student = {
-          id: isDemoStudent ? 'stu-demo' : `stu-${Date.now()}`,
-          name: cleanEmail.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-          email: cleanEmail,
-          phone: isDemoStudent ? '+91 98765 43210' : (pendingTxn?.studentPhone || ''),
-          classEnrolled: isDemoStudent ? 'Class 10' : (pendingTxn?.courseName?.includes('11 & 12') ? 'Class 11 & 12' : 'Student'),
-          enrolledCourses: isDemoStudent ? ['c-9-10', 'c-computer-diploma'] : approvedCourses,
-          courseProgress: isDemoStudent ? { 'c-9-10': 65 } : {},
-          quizScores: {},
-          dateJoined: new Date().toISOString().split('T')[0],
-          isActive: true
-        };
-        setCurrentStudent(demoStudent);
-        localStorage.setItem('lcc_student_session', JSON.stringify(demoStudent));
-        showToast(`Welcome ${demoStudent.name}! Logged in to Student Portal.`, 'success');
-        navigateTo('student-portal');
-        return true;
-      }
-      showToast(err.message || 'Invalid email or password.', 'error');
+      showToast('Unable to reach server. Please check your connection and try again.', 'error');
       return false;
     }
   };
@@ -1071,30 +978,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       navigateTo('home');
       return true;
     } catch (err: any) {
-      // Resilient fallback: save locally so user is never lost even if offline or backend is unavailable
-      const fallbackStudent: Student = {
-        id: `usr-${Date.now()}`,
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        phone: phone.trim(),
-        targetClass,
-        enrolledCourses: [],
-        courseProgress: {},
-        quizScores: {},
-        dateJoined: new Date().toISOString().split('T')[0],
-        isActive: true
-      };
-      localStorage.setItem('lcc_student_session', JSON.stringify(fallbackStudent));
-      setStudents(prev => {
-        const updated = [fallbackStudent, ...prev.filter(s => s.email.toLowerCase() !== fallbackStudent.email.toLowerCase())];
-        saveItem('lcc_students', updated);
-        return updated;
-      });
-      setCurrentStudent(fallbackStudent);
-      setIsGoalModalOpen(true);
-      showToast('Account registered! Choose your subjects and class.', 'success');
-      navigateTo('home');
-      return true;
+      showToast(err?.message || 'Registration failed. Please check your internet and try again.', 'error');
+      return false;
     }
   };
 
@@ -1201,35 +1086,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(err.message || 'Invalid staff credentials.', 'error');
         return false;
       }
-      // Local fallback for created staff when offline
-      const clean = email.trim().toLowerCase();
-      const existingCreated = staffList.find(s => s.email.toLowerCase() === clean);
-      if (existingCreated) {
-        localStorage.setItem('lcc_staff_session', JSON.stringify(existingCreated));
-        setCurrentStaff(existingCreated);
-        await refreshStaffData();
-        showToast(`Welcome ${existingCreated.name}! Logged in to Staff Portal.`, 'success');
-        navigateTo('staff-portal');
-        return true;
-      }
-      if (clean === 'aman.faculty@lcc.edu' || clean === 'director@lcc.edu' || clean === 'admin@lcc.edu') {
-        const directorStaff: StaffMember = {
-          id: 'staff-director',
-          name: `${websiteSettings?.directorName || 'Aman Singh Gautam'} (Director)`,
-          email: clean,
-          role: 'staff',
-          branch: 'Palahipatti Main Campus (Sindhora Rd)',
-          designation: 'Campus Director & Head Mentor',
-          isActive: true
-        };
-        localStorage.setItem('lcc_staff_session', JSON.stringify(directorStaff));
-        setCurrentStaff(directorStaff);
-        await refreshStaffData();
-        showToast(`Welcome Director Aman Singh Gautam! Logged in to Staff Portal.`, 'success');
-        navigateTo('staff-portal');
-        return true;
-      }
-      showToast(err.message || 'Invalid email or password for staff portal.', 'error');
+      showToast('Unable to reach server. Please check your connection and try again.', 'error');
       return false;
     }
   };
@@ -1858,13 +1715,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const enrollInCourse = async (courseId: string, paymentMethod: string): Promise<boolean> => {
     const targetCourse = courses.find(c => c.id === courseId);
-    if (!targetCourse) return false;
+    if (!targetCourse || !currentStudent) {
+      if (!currentStudent) showToast('Please login first to enroll in a course.', 'warning');
+      return false;
+    }
 
     const newTxn: Transaction = {
       id: `TXN-${Date.now()}`,
-      studentName: currentStudent ? currentStudent.name : 'Aarav Patel',
-      studentEmail: currentStudent ? currentStudent.email : 'student@lcc.edu',
-      studentPhone: currentStudent ? currentStudent.phone : '+91 98765 43210',
+      studentName: currentStudent.name,
+      studentEmail: currentStudent.email,
+      studentPhone: currentStudent.phone,
       courseId: targetCourse.id,
       courseName: targetCourse.title,
       amount: targetCourse.discountFee,

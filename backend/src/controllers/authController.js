@@ -257,16 +257,12 @@ export const forgotPassword = (req, res) => {
 
   saveDB(db);
 
-  // In production, dispatch via WhatsApp Business API / Twilio
-  // For local demonstration and offline testing, return delivery notification with hint
-  console.log(`📱 [WHATSAPP OTP DISPATCHER] To: +91${normalizedInput} | OTP Code: ${rawOtp} (Valid for 5 mins)`);
+  console.log(`[WHATSAPP OTP DISPATCHER] To: +91${normalizedInput} | Valid for 5 mins`);
 
   res.json({
     success: true,
     message: `A 6-digit verification code has been dispatched to WhatsApp (+91 ${normalizedInput}).`,
-    sessionMobile: normalizedInput,
-    // Debug helper for testing in development mode
-    devOtpHint: process.env.NODE_ENV === 'development' ? rawOtp : undefined
+    sessionMobile: normalizedInput
   });
 };
 

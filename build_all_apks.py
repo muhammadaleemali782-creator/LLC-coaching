@@ -103,6 +103,9 @@ def build_app(app_cfg):
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <supports-screens
         android:smallScreens="true"
@@ -160,7 +163,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -168,6 +173,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -177,10 +183,14 @@ import android.widget.TextView;
 
 public class MainActivity extends Activity {{
 
+    private static final int FILE_CHOOSER_REQ = 1001;
+    private static final int MEDIA_PERM_REQ = 1002;
     private WebView webView;
     private ProgressBar progressBar;
     private LinearLayout errorLayout;
     private Object screenCaptureCallback;
+    private ValueCallback<Uri[]> fileUploadCallback;
+    private PermissionRequest pendingMediaPermissionRequest;
     private boolean loadedOfflineFallback = false;
     private static final String LIVE_APP_URL = "{app_url}";
     private static final String OFFLINE_FALLBACK_URL = "{remote_fallback}";
@@ -438,6 +448,52 @@ public class MainActivity extends Activity {{
             public void onProgressChanged(WebView view, int newProgress) {{
                 if (progressBar != null) progressBar.setVisibility(View.GONE);
             }}
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams fileChooserParams) {{
+                if (fileUploadCallback != null) {{
+                    fileUploadCallback.onReceiveValue(null);
+                }}
+                fileUploadCallback = callback;
+                try {{
+                    Intent intent = fileChooserParams.createIntent();
+                    startActivityForResult(intent, FILE_CHOOSER_REQ);
+                    return true;
+                }} catch (Exception e) {{
+                    fileUploadCallback = null;
+                    return false;
+                }}
+            }}
+
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {{
+                runOnUiThread(new Runnable() {{
+                    @Override
+                    public void run() {{
+                        try {{
+                            String origin = request.getOrigin() != null ? request.getOrigin().toString() : "";
+                            if (!origin.startsWith("https://lccedu.vercel.app") && !origin.startsWith("file://")) {{
+                                request.deny();
+                                return;
+                            }}
+                            String[] perms = new String[] {{
+                                android.Manifest.permission.CAMERA,
+                                android.Manifest.permission.RECORD_AUDIO
+                            }};
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                                (checkSelfPermission(perms[0]) != PackageManager.PERMISSION_GRANTED ||
+                                 checkSelfPermission(perms[1]) != PackageManager.PERMISSION_GRANTED)) {{
+                                pendingMediaPermissionRequest = request;
+                                requestPermissions(perms, MEDIA_PERM_REQ);
+                                return;
+                            }}
+                            request.grant(request.getResources());
+                        }} catch (Exception e) {{
+                            request.deny();
+                        }}
+                    }}
+                }});
+            }}
         }});
 
         if (savedInstanceState != null) {{
@@ -449,6 +505,40 @@ public class MainActivity extends Activity {{
             loadedOfflineFallback = true;
             webView.loadUrl(OFFLINE_FALLBACK_URL);
         }}
+    }}
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {{
+        if (requestCode == FILE_CHOOSER_REQ) {{
+            if (fileUploadCallback != null) {{
+                Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                fileUploadCallback.onReceiveValue(result);
+                fileUploadCallback = null;
+            }}
+            return;
+        }}
+        super.onActivityResult(requestCode, resultCode, data);
+    }}
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {{
+        if (requestCode == MEDIA_PERM_REQ && pendingMediaPermissionRequest != null) {{
+            PermissionRequest req = pendingMediaPermissionRequest;
+            pendingMediaPermissionRequest = null;
+            boolean allGranted = grantResults != null && grantResults.length > 0;
+            if (allGranted) {{
+                for (int r : grantResults) {{
+                    if (r != PackageManager.PERMISSION_GRANTED) allGranted = false;
+                }}
+            }}
+            if (allGranted) {{
+                req.grant(req.getResources());
+            }} else {{
+                req.deny();
+            }}
+            return;
+        }}
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }}
 
     @Override

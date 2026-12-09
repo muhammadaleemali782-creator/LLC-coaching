@@ -55,7 +55,7 @@ export const createPDF = async (req, res) => {
     return res.status(400).json({ success: false, message: 'PDF title, target class, and subject are required.' });
   }
 
-  const finalDownloadUrl = downloadUrl || googleDriveUrl || './assets/sample_notes.pdf';
+  const finalDownloadUrl = downloadUrl || googleDriveUrl || '';
   const newPdf = {
     id: `m-${Date.now()}`,
     title: title.trim(),
@@ -145,12 +145,8 @@ export const getVideos = async (req, res) => {
   const normalizeVideoViews = (v) => {
     const rawViews = String(v.views || '').trim();
     let cleanViews = rawViews;
-    if (v.videoId === '65m6YcL0HjE' || (v.title && v.title.toLowerCase().includes('constitution'))) {
-      cleanViews = '150 views';
-    } else if (v.videoId === 't1a9Kmd_cS8' || (v.title && v.title.toLowerCase().includes('this that'))) {
-      cleanViews = '230 views';
-    } else if (!rawViews || rawViews === '0' || rawViews === '0 views' || rawViews === '1.2K') {
-      cleanViews = '150+ views';
+    if (!rawViews || rawViews === '0' || rawViews === '0 views' || rawViews === '150 views' || rawViews === '230 views' || rawViews === '150+ views') {
+      cleanViews = '';
     } else if (!/views?$/i.test(rawViews)) {
       cleanViews = `${rawViews} views`;
     }
@@ -239,7 +235,7 @@ export const createVideo = async (req, res) => {
     youtubeId: finalVideoId,
     thumbnail: finalThumbnail,
     duration: duration || '35:00',
-    views: req.body.views || (finalVideoId === '65m6YcL0HjE' ? '150 views' : finalVideoId === 't1a9Kmd_cS8' ? '230 views' : '150+ views'),
+    views: req.body.views || '',
     subject: subject || 'General Knowledge',
     targetClass: targetClass || 'All Students',
     playlistName: typeof playlistName === 'string' ? playlistName.trim() : '',
