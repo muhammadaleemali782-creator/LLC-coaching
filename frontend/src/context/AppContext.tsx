@@ -23,7 +23,9 @@ import {
   TeacherTask,
   StudentDailyAttendance,
   StaffLeave,
-  Holiday
+  Holiday,
+  LiveClassSession,
+  LivePdfConfig
 } from '../types';
 import { AppLanguage } from '../utils/i18n';
 import {
@@ -223,6 +225,18 @@ export interface AppContextType {
   isLiveSupportChatOpen: boolean;
   setIsLiveSupportChatOpen: (open: boolean) => void;
   updateStudentGoal: (targetClass: string, selectedSubjects: string[], avatar: string) => Promise<boolean>;
+
+  // Teacher Live Stream & Live PDF Operations
+  liveClasses: LiveClassSession[];
+  selectedLiveClassForRoom: LiveClassSession | null;
+  setSelectedLiveClassForRoom: (session: LiveClassSession | null) => void;
+  refreshLiveClasses: () => Promise<void>;
+  createLiveClass: (payload: Partial<LiveClassSession> & { title: string }) => Promise<LiveClassSession | null>;
+  updateLiveClass: (id: string, updates: Partial<LiveClassSession>) => Promise<LiveClassSession | null>;
+  endLiveClass: (id: string) => Promise<boolean>;
+  deleteLiveClass: (id: string) => Promise<boolean>;
+  updateLivePdfState: (id: string, pdfState: Partial<LivePdfConfig> & { pinnedNote?: string }) => Promise<boolean>;
+  sendLiveClassChat: (id: string, text: string, senderName?: string, senderRole?: string) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -542,6 +556,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studentAttendanceRecords, setStudentAttendanceRecords] = useState<StudentDailyAttendance[]>(() => loadSaved('lcc_student_attendance', []));
   const [staffLeaves, setStaffLeaves] = useState<StaffLeave[]>(() => loadSaved('lcc_staff_leaves', []));
   const [holidays, setHolidays] = useState<Holiday[]>(() => loadSaved('lcc_holidays', []));
+  const [liveClasses, setLiveClasses] = useState<LiveClassSession[]>(() => loadSaved('lcc_live_classes', []));
+  const [selectedLiveClassForRoom, setSelectedLiveClassForRoom] = useState<LiveClassSession | null>(null);
 
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [isInitialSyncLoading, setIsInitialSyncLoading] = useState<boolean>(() => {
@@ -677,6 +693,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           galRes,
           instaRes,
           sylRes,
+          liveRes,
           inqRes,
           usersRes,
           txnsRes
@@ -692,6 +709,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           api.gallery.get(),
           api.instagram.get(),
           api.syllabus.get(),
+          api.liveClasses.getAll(),
           hasStaffOrAdminAuth ? api.inquiries.get() : Promise.resolve(null),
           hasAdminToken ? api.auth.getUsers() : Promise.resolve(null),
           hasAdminToken ? api.payments.getTransactions() : Promise.resolve(null)
@@ -793,6 +811,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (sylRes.status === 'fulfilled' && Array.isArray(sylRes.value?.data)) {
           setIfChanged(setSyllabuses, 'lcc_syllabus', sylRes.value.data);
         }
+        if (liveRes.status === 'fulfilled' && Array.isArray(liveRes.value?.data)) {
+          setIfChanged(setLiveClasses, 'lcc_live_classes', liveRes.value.data);
+        }
         if (inqRes.status === 'fulfilled' && inqRes.value && Array.isArray(inqRes.value.data)) {
           setIfChanged(setInquiries, 'lcc_inquiries', inqRes.value.data);
         }
@@ -819,11 +840,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.addEventListener('focus', handleFocusSync);
     window.addEventListener('online', handleOnlineSync);
     const syncInterval = setInterval(() => syncBackend(true), 120000);
+    const livePollInterval = setInterval(async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      try {
+        const res = await api.liveClasses.getAll();
+        if (Array.isArray(res?.data)) {
+          setIfChanged(setLiveClasses, 'lcc_live_classes', res.data);
+        }
+      } catch {}
+    }, 30000);
 
     return () => {
       window.removeEventListener('focus', handleFocusSync);
       window.removeEventListener('online', handleOnlineSync);
       clearInterval(syncInterval);
+      clearInterval(livePollInterval);
     };
   }, []);
 
@@ -2389,6 +2420,143 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Quiz completed! You scored ${score}%`, 'success');
   };
 
+  // Teacher Live Stream & Live PDF Operations
+  const refreshLiveClasses = async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    try {
+      const res = await api.liveClasses.getAll();
+      if (Array.isArray(res?.data)) {
+        setIfChanged(setLiveClasses, 'lcc_live_classes', res.data);
+      }
+    } catch {}
+  };
+
+  const createLiveClass = async (
+    payload: Partial<LiveClassSession> & { title: string }
+  ): Promise<LiveClassSession | null> => {
+    try {
+      const res = await api.liveClasses.create(payload);
+      const created: LiveClassSession = res?.data;
+      if (created) {
+        setLiveClasses(prev => {
+          const next = [created, ...prev.filter(c => c.id !== created.id)];
+          saveItem('lcc_live_classes', next);
+          return next;
+        });
+        showToast(res.message || 'Live class created!', 'success');
+        return created;
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to start live class.', 'error');
+    }
+    return null;
+  };
+
+  const updateLiveClass = async (
+    id: string,
+    updates: Partial<LiveClassSession>
+  ): Promise<LiveClassSession | null> => {
+    setLiveClasses(prev => {
+      const next = prev.map(c => (c.id === id ? { ...c, ...updates } : c));
+      saveItem('lcc_live_classes', next);
+      return next;
+    });
+    try {
+      const res = await api.liveClasses.update(id, updates);
+      if (res?.data) {
+        setLiveClasses(prev => {
+          const next = prev.map(c => (c.id === id ? res.data : c));
+          saveItem('lcc_live_classes', next);
+          return next;
+        });
+        return res.data;
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Could not update live class.', 'error');
+    }
+    return null;
+  };
+
+  const endLiveClass = async (id: string): Promise<boolean> => {
+    const res = await updateLiveClass(id, { status: 'ended', endedAt: new Date().toISOString() });
+    if (res) {
+      showToast('Live class ended.', 'info');
+      return true;
+    }
+    return false;
+  };
+
+  const deleteLiveClass = async (id: string): Promise<boolean> => {
+    setLiveClasses(prev => {
+      const next = prev.filter(c => c.id !== id);
+      saveItem('lcc_live_classes', next);
+      return next;
+    });
+    try {
+      await api.liveClasses.delete(id);
+      showToast('Live class removed.', 'info');
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Could not delete live class.', 'error');
+      return false;
+    }
+  };
+
+  const updateLivePdfState = async (
+    id: string,
+    pdfState: Partial<LivePdfConfig> & { pinnedNote?: string }
+  ): Promise<boolean> => {
+    setLiveClasses(prev => {
+      const next = prev.map(c => {
+        if (c.id !== id) return c;
+        const { pinnedNote, ...restPdf } = pdfState;
+        return {
+          ...c,
+          ...(pinnedNote !== undefined ? { pinnedNote } : {}),
+          livePdf: {
+            ...(c.livePdf || { hasPdf: false, totalPages: 1, currentPage: 1 }),
+            ...restPdf,
+            updatedAt: Date.now()
+          }
+        };
+      });
+      saveItem('lcc_live_classes', next);
+      return next;
+    });
+
+    try {
+      await api.liveClasses.updatePdfState(id, pdfState);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const sendLiveClassChat = async (
+    id: string,
+    text: string,
+    senderName?: string,
+    senderRole?: string
+  ): Promise<boolean> => {
+    try {
+      const res = await api.liveClasses.sendChat(id, {
+        senderName: senderName || currentStaff?.name || currentStudent?.name || 'Student',
+        senderRole: senderRole || (isAdminAuthenticated ? 'admin' : currentStaff ? 'teacher' : 'student'),
+        text
+      });
+      if (Array.isArray(res?.chatMessages)) {
+        setLiveClasses(prev => {
+          const next = prev.map(c => (c.id === id ? { ...c, chatMessages: res.chatMessages } : c));
+          saveItem('lcc_live_classes', next);
+          return next;
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2532,7 +2700,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsOfflineVaultOpen,
         isLiveSupportChatOpen,
         setIsLiveSupportChatOpen,
-        updateStudentGoal
+        updateStudentGoal,
+        liveClasses,
+        selectedLiveClassForRoom,
+        setSelectedLiveClassForRoom,
+        refreshLiveClasses,
+        createLiveClass,
+        updateLiveClass,
+        endLiveClass,
+        deleteLiveClass,
+        updateLivePdfState,
+        sendLiveClassChat
       }}
     >
       {children}

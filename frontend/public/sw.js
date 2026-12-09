@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'lcc-shell-v4';
+const SHELL_CACHE = 'lcc-shell-v5';
 const API_CACHE = 'lcc-api-v1';
 const BASE_ASSETS = ['/', '/index.html', '/logo.jpg', '/manifest.json'];
 
@@ -45,6 +45,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('.apk')) return;
+  if (url.pathname.startsWith('/api/live-classes')) return;
 
   // Network-first with offline cache fallback for read APIs
   if (url.pathname.startsWith('/api/')) {

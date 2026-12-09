@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Play, Clock, Eye, ListVideo } from 'lucide-react';
+import { Play, Clock, Eye, ListVideo, Radio, FileText, User } from 'lucide-react';
 import { Youtube } from './SocialIcons';
 import { formatViewCount } from '../utils/mediaExtractor';
 
 export const YouTubeSection: React.FC = () => {
-  const { videos, setSelectedVideoForPlayer, websiteSettings, socialLinks, isInitialSyncLoading } = useApp();
+  const { videos, liveClasses, setSelectedVideoForPlayer, setSelectedLiveClassForRoom, websiteSettings, socialLinks, isInitialSyncLoading } = useApp();
   const [selectedPlaylist, setSelectedPlaylist] = useState<string>('all');
   const youtubeChannelUrl = socialLinks.find(s => s.platform === 'youtube' && s.isEnabled)?.url || 'https://youtube.com/@lcc-coaching';
+  const activeOrScheduledLives = useMemo(
+    () => (liveClasses || []).filter(c => c.status === 'live' || c.status === 'scheduled'),
+    [liveClasses]
+  );
 
   const playlists = useMemo(() => {
     const names = new Set<string>();
@@ -55,6 +59,76 @@ export const YouTubeSection: React.FC = () => {
             </a>
           </div>
         </div>
+
+        {/* Active & Upcoming Live Classes with Synchronized Live PDF */}
+        {activeOrScheduledLives.length > 0 && (
+          <div className="mb-10 bg-white rounded-3xl border border-rose-200 shadow-lg p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-sm">
+                  <Radio className="w-5 h-5 animate-pulse" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900">Active &amp; Upcoming Live Classes</h3>
+                  <p className="text-xs text-slate-500 font-medium">Join live teacher streams with real-time synchronized Live PDF &amp; doubt chat</p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-black uppercase tracking-wider">
+                {activeOrScheduledLives.filter(c => c.status === 'live').length} Live Now
+              </span>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {activeOrScheduledLives.map(cls => {
+                const isLive = cls.status === 'live';
+                return (
+                  <div
+                    key={cls.id}
+                    className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-all ${
+                      isLive ? 'bg-rose-50/40 border-rose-200 hover:border-rose-400 shadow-sm' : 'bg-slate-50 border-slate-200 hover:border-blue-300'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                            isLive ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-800 border border-amber-200'
+                          }`}
+                        >
+                          {isLive && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
+                          <span>{isLive ? 'LIVE NOW' : 'SCHEDULED'}</span>
+                        </span>
+                        {cls.livePdf?.hasPdf && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                            <FileText className="w-3 h-3" />
+                            <span>Live PDF - Page {cls.livePdf.currentPage || 1}/{cls.livePdf.totalPages || 1}</span>
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="font-black text-slate-900 text-sm line-clamp-2">{cls.title}</h4>
+                      <p className="text-xs text-slate-600 font-semibold flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{cls.teacherName} - {cls.subject} ({cls.targetClass})</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLiveClassForRoom(cls)}
+                      className={`w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                        isLive
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm'
+                          : 'bg-[#0066FF] hover:bg-blue-700 text-white'
+                      }`}
+                    >
+                      <Radio className="w-3.5 h-3.5" />
+                      <span>Join Live Class</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Playlist Filter Bar (renders automatically when Playlists exist) */}
         {playlists.length > 0 && (

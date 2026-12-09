@@ -27,6 +27,7 @@ import { Bell, Calendar, ArrowLeft } from 'lucide-react';
 import { PaymentModal } from './components/modals/PaymentModal';
 import { DocPreviewModal } from './components/modals/DocPreviewModal';
 import { VideoPlayerModal } from './components/modals/VideoPlayerModal';
+import { LiveClassroomModal } from './components/modals/LiveClassroomModal';
 import { StudentAuthModal } from './components/modals/StudentAuthModal';
 import { AdminAuthModal } from './components/modals/AdminAuthModal';
 import { LiveSupportChatModal } from './components/modals/LiveSupportChatModal';
@@ -464,6 +465,7 @@ const MainContent: React.FC = () => {
       <PaymentModal />
       <DocPreviewModal />
       <VideoPlayerModal />
+      <LiveClassroomModal />
       <StudentAuthModal />
       <AdminAuthModal />
       <LiveSupportChatModal />
@@ -497,6 +499,7 @@ const MainContent: React.FC = () => {
 const StaffApp: React.FC = () => (
   <div className="min-h-screen bg-slate-950 text-slate-100">
     <StaffDashboard isStandalone={true} />
+    <LiveClassroomModal />
     <ToastContainer />
     <ScreenProtectionGuard />
   </div>
@@ -511,6 +514,7 @@ const AdminApp: React.FC = () => {
       ) : (
         <StandaloneAdminLogin />
       )}
+      <LiveClassroomModal />
       <ToastContainer />
       <ScreenProtectionGuard />
     </div>

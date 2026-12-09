@@ -34,7 +34,9 @@ import {
   History,
   ArrowRight,
   Layers,
-  ChevronLeft
+  ChevronLeft,
+  Radio,
+  FileText
 } from 'lucide-react';
 import { Youtube } from '../SocialIcons';
 import confetti from 'canvas-confetti';
@@ -50,6 +52,8 @@ export const StudentDashboard: React.FC = () => {
     transactions,
     studyMaterials,
     videos,
+    liveClasses,
+    setSelectedLiveClassForRoom,
     mockTests,
     updateStudentProgress,
     submitQuizScore,
@@ -61,7 +65,7 @@ export const StudentDashboard: React.FC = () => {
     updateStudentPassword
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'courses' | 'tests' | 'vault' | 'certificate'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'live' | 'courses' | 'tests' | 'vault' | 'certificate'>('overview');
 
   // Test Runner State
   const [activeTest, setActiveTest] = useState<any | null>(null);
@@ -444,30 +448,82 @@ export const StudentDashboard: React.FC = () => {
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
           {[
             { id: 'overview', label: 'My Progress', icon: BarChart3 },
+            { id: 'live', label: 'Live Classes & PDF', icon: Radio },
             { id: 'courses', label: `My Courses (${enrolledCourseList.length})`, icon: GraduationCap },
             { id: 'tests', label: 'Online Mock Quizzes', icon: FileCheck },
             { id: 'vault', label: 'Study Vault', icon: BookOpen },
             { id: 'certificate', label: 'Verified Certificate', icon: Award }
-          ].map(tab => (
-            <button
-              key={tab.id}
-              data-tab={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/20'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <tab.icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-            </button>
-          ))}
+          ].map(tab => {
+            const hasLiveNow = tab.id === 'live' && (liveClasses || []).some(c => c.status === 'live');
+            return (
+              <button
+                key={tab.id}
+                data-tab={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/20'
+                    : hasLiveNow
+                      ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <tab.icon className={`w-4 h-4 ${hasLiveNow && activeTab !== tab.id ? 'animate-pulse text-rose-600' : ''}`} />
+                <span>{tab.label}</span>
+                {hasLiveNow && (
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* TAB 1: OVERVIEW */}
         {activeTab === 'overview' && (
           <div className="space-y-8">
+            {(liveClasses || []).some(c => c.status === 'live') && (
+              <div className="bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 rounded-2xl p-5 text-white border border-rose-500/40 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-rose-600 text-[10px] font-black uppercase tracking-wider">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                    <span>Live Class & Live PDF Active Now</span>
+                  </div>
+                  {(() => {
+                    const liveNow = (liveClasses || []).filter(c => c.status === 'live');
+                    const primary = liveNow[0];
+                    return (
+                      <>
+                        <h3 className="text-lg font-black">{primary.title}</h3>
+                        <p className="text-xs text-slate-300 font-semibold">
+                          By {primary.teacherName} - {primary.subject} ({primary.targetClass})
+                          {primary.livePdf?.hasPdf ? ` - Live PDF Page ${primary.livePdf.currentPage || 1}/${primary.livePdf.totalPages || 1}` : ''}
+                        </p>
+                      </>
+                    );
+                  })()}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const primary = (liveClasses || []).find(c => c.status === 'live');
+                      if (primary) setSelectedLiveClassForRoom(primary);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-md cursor-pointer"
+                  >
+                    <Radio className="w-4 h-4" />
+                    <span>Join Live Class Now</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('live')}
+                    className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
+                  >
+                    View All Sessions
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
               <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-card-clean">
                 <span className="text-xs text-slate-500 font-bold block mb-1">Enrolled Batches</span>
@@ -809,6 +865,114 @@ export const StudentDashboard: React.FC = () => {
                 </button>
               </div>
             ) : null}
+          </div>
+        )}
+
+        {/* TAB: LIVE CLASSES & LIVE PDF */}
+        {activeTab === 'live' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xl font-black text-slate-900">Live Classes &amp; Synchronized Live PDF</h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  Watch live teacher broadcasts, follow real-time page flips &amp; board annotations, and ask doubts live.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider">
+                {(liveClasses || []).filter(c => c.status === 'live').length} Live Now
+              </span>
+            </div>
+
+            {(liveClasses || []).length === 0 ? (
+              <div className="bg-white border border-slate-200/90 rounded-3xl p-10 text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                  <Radio className="w-6 h-6" />
+                </div>
+                <h4 className="text-base font-black text-slate-900">No Live or Scheduled Sessions Yet</h4>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto font-medium">
+                  When your teacher starts a live class or shares a Live Teaching PDF, it will appear right here automatically.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {[...(liveClasses || [])]
+                  .sort((a, b) => {
+                    const rank = (s: string) => (s === 'live' ? 0 : s === 'scheduled' ? 1 : 2);
+                    return rank(a.status) - rank(b.status);
+                  })
+                  .map(cls => {
+                    const isLive = cls.status === 'live';
+                    const isScheduled = cls.status === 'scheduled';
+                    return (
+                      <div
+                        key={cls.id}
+                        className={`bg-white rounded-3xl p-6 border shadow-card-clean flex flex-col justify-between gap-4 ${
+                          isLive ? 'border-rose-300 ring-1 ring-rose-100' : 'border-slate-200/90'
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                                isLive
+                                  ? 'bg-rose-600 text-white'
+                                  : isScheduled
+                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                    : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {isLive && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
+                              <span>{isLive ? 'LIVE NOW' : isScheduled ? 'SCHEDULED' : 'ENDED'}</span>
+                            </span>
+                            {cls.livePdf?.hasPdf && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 text-[#0066FF] border border-blue-200 text-[10px] font-bold">
+                                <FileText className="w-3 h-3" />
+                                <span>Live PDF - Page {cls.livePdf.currentPage || 1}/{cls.livePdf.totalPages || 1}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div>
+                            <h4 className="text-base font-black text-slate-900">{cls.title}</h4>
+                            <p className="text-xs text-slate-600 font-semibold mt-1 flex items-center gap-1.5">
+                              <User className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{cls.teacherName} - {cls.subject} ({cls.targetClass})</span>
+                            </p>
+                          </div>
+
+                          {cls.pinnedNote && (
+                            <div className="bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 text-[11px] font-medium text-amber-900">
+                              <span className="font-bold">Teacher Note: </span>{cls.pinnedNote}
+                            </div>
+                          )}
+
+                          {cls.scheduledAt && isScheduled && (
+                            <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              <span>Scheduled: {new Date(cls.scheduledAt).toLocaleString()}</span>
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedLiveClassForRoom(cls)}
+                          className={`w-full py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                            isLive
+                              ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-500/20'
+                              : isScheduled
+                                ? 'bg-[#0066FF] hover:bg-blue-700 text-white'
+                                : 'bg-slate-800 hover:bg-slate-900 text-white'
+                          }`}
+                        >
+                          <Radio className="w-4 h-4" />
+                          <span>{isLive ? 'Join Live Stream & PDF' : isScheduled ? 'Open Classroom Preview' : 'Open Session PDF & Chat'}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
           </div>
         )}
 

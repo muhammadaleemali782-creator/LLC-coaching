@@ -43,6 +43,74 @@ export interface StudyMaterial {
   previewContent?: string;
   googleDriveUrl?: string;
   isGoogleDrive?: boolean;
+  uploadedBy?: string;
+  uploadedById?: string;
+}
+
+export type LiveStreamType = 'youtube' | 'webrtc' | 'meet' | 'direct_url' | 'pdf_only';
+
+export interface LivePdfAnnotationPoint {
+  x: number;
+  y: number;
+}
+
+export interface LivePdfAnnotationStroke {
+  id: string;
+  page: number;
+  color: string;
+  width: number;
+  isHighlighter?: boolean;
+  points: LivePdfAnnotationPoint[];
+}
+
+export interface LivePdfLaserPointer {
+  x: number;
+  y: number;
+  page: number;
+  active: boolean;
+  updatedAt: number;
+}
+
+export interface LivePdfConfig {
+  hasPdf: boolean;
+  materialId?: string;
+  title?: string;
+  pdfUrl?: string;
+  totalPages: number;
+  currentPage: number;
+  allowDownload?: boolean;
+  publishedToVault?: boolean;
+  annotations?: LivePdfAnnotationStroke[];
+  laserPointer?: LivePdfLaserPointer | null;
+  updatedAt?: number;
+}
+
+export interface LiveClassChatMessage {
+  id: string;
+  senderName: string;
+  senderRole: 'teacher' | 'staff' | 'admin' | 'student';
+  text: string;
+  timestamp: string;
+}
+
+export interface LiveClassSession {
+  id: string;
+  title: string;
+  subject: string;
+  targetClass: string;
+  branch?: string;
+  teacherId: string;
+  teacherName: string;
+  status: 'live' | 'scheduled' | 'ended';
+  streamType: LiveStreamType;
+  streamUrl?: string;
+  pinnedNote?: string;
+  scheduledAt?: string;
+  startedAt?: string;
+  endedAt?: string;
+  livePdf: LivePdfConfig;
+  chatMessages?: LiveClassChatMessage[];
+  createdAt?: string;
 }
 
 export interface SyllabusChapter {

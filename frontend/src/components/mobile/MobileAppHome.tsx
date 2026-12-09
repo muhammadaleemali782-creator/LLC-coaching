@@ -21,7 +21,8 @@ import {
   Sparkles,
   Search,
   ExternalLink,
-  Phone
+  Phone,
+  Radio
 } from 'lucide-react';
 import { getTranslation, AppLanguage } from '../../utils/i18n';
 import { saveOfflineDoc, isDocOffline } from '../../utils/offlineStorage';
@@ -94,6 +95,7 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
     courses,
     studyMaterials,
     videos,
+    liveClasses,
     instagramPosts,
     galleryItems,
     notices,
@@ -103,6 +105,7 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
     setSelectedCourseForPayment,
     setSelectedVideoForPlayer,
     setSelectedDocForPreview,
+    setSelectedLiveClassForRoom,
     setIsStudentAuthModalOpen,
     setIsLiveSupportChatOpen,
     navigateTo,
@@ -506,6 +509,71 @@ export const MobileAppHome: React.FC<MobileAppHomeProps> = ({
           </div>
         </div>
       </div>
+
+      {/* LIVE CLASSES & LIVE PDF STRIP */}
+      {(liveClasses || []).some(c => c.status === 'live' || c.status === 'scheduled') && (
+        <div className="px-3 pt-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Radio className="w-4 h-4 text-rose-600 animate-pulse" />
+              <h3 className="text-sm font-bold" style={{ color: '#1e293b' }}>
+                Live Classes &amp; Live PDF
+              </h3>
+            </div>
+            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+              {(liveClasses || []).filter(c => c.status === 'live').length} Live Now
+            </span>
+          </div>
+
+          <div className="flex gap-2.5 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+            {(liveClasses || [])
+              .filter(c => c.status === 'live' || c.status === 'scheduled')
+              .map(cls => {
+                const isLive = cls.status === 'live';
+                return (
+                  <button
+                    key={cls.id}
+                    type="button"
+                    onClick={() => setSelectedLiveClassForRoom(cls)}
+                    className="shrink-0 w-[236px] text-left rounded-2xl p-3 bg-white border shadow-xs flex flex-col justify-between gap-2 cursor-pointer active:scale-[0.98] transition-transform"
+                    style={{ borderColor: isLive ? '#fecdd3' : '#e2e8f0' }}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase"
+                          style={{
+                            backgroundColor: isLive ? '#e11d48' : '#fef3c7',
+                            color: isLive ? '#ffffff' : '#92400e'
+                          }}
+                        >
+                          {isLive ? 'LIVE NOW' : 'SCHEDULED'}
+                        </span>
+                        {cls.livePdf?.hasPdf && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                            PDF Pg {cls.livePdf.currentPage || 1}/{cls.livePdf.totalPages || 1}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-extrabold line-clamp-1" style={{ color: '#0f172a' }}>
+                        {cls.title}
+                      </p>
+                      <p className="text-[10px] font-semibold line-clamp-1" style={{ color: '#64748b' }}>
+                        {cls.teacherName} - {cls.subject}
+                      </p>
+                    </div>
+                    <div
+                      className="w-full py-1.5 rounded-xl text-center text-[10px] font-black uppercase tracking-wider text-white"
+                      style={{ backgroundColor: isLive ? '#e11d48' : '#0066FF' }}
+                    >
+                      {isLive ? 'Join Live Stream & PDF' : 'Open Live Classroom'}
+                    </div>
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      )}
 
       {/* ═══════════ RECOMMENDED BATCHES ═══════════ */}
       <div className="px-3 pt-4 space-y-2.5">

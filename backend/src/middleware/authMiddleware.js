@@ -30,7 +30,7 @@ export const requireAdmin = (req, res, next) => {
 
 export const requireStaffOrAdmin = (req, res, next) => {
   verifyToken(req, res, () => {
-    if (req.user && (req.user.role === 'admin' || req.user.role === 'staff')) {
+    if (req.user && (req.user.role === 'admin' || req.user.role === 'staff' || req.user.role === 'teacher')) {
       next();
     } else {
       res.status(403).json({ success: false, message: 'Access denied: Staff or Admin privileges required.' });

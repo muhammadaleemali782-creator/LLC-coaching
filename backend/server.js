@@ -17,6 +17,7 @@ import instagramRoutes from './src/routes/instagramRoutes.js';
 import syllabusRoutes from './src/routes/syllabusRoutes.js';
 import paymentRoutes from './src/routes/paymentRoutes.js';
 import staffRoutes from './src/routes/staffRoutes.js';
+import liveClassRoutes from './src/routes/liveClassRoutes.js';
 import { getDB, saveDB, connectOnlineMongoDB, InquiryModel, lastMongoError } from './src/config/db.js';
 import { requireStaffOrAdmin } from './src/middleware/authMiddleware.js';
 import mongoose from 'mongoose';
@@ -57,8 +58,8 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '20mb' }));
+app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
 // Lightweight in-memory rate limiter for auth routes (Anti-DoS / Brute-force protection)
 const authAttempts = new Map();
@@ -135,6 +136,7 @@ app.use('/api/instagram', instagramRoutes);
 app.use('/api/syllabus', syllabusRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/staff', staffRoutes);
+app.use('/api/live-classes', liveClassRoutes);
 
 // Inquiries Endpoints (Protected for reading/updating, public for new student leads)
 app.get('/api/inquiries', requireStaffOrAdmin, async (req, res) => {

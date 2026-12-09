@@ -325,6 +325,48 @@ const HolidaySchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 }, { strict: false });
 
+const LiveClassSchema = new mongoose.Schema({
+  id: String,
+  title: String,
+  subject: String,
+  targetClass: { type: String, default: 'All Students' },
+  branch: { type: String, default: 'Palahipatti Main Campus (Sindhora Rd)' },
+  teacherId: String,
+  teacherName: String,
+  status: { type: String, default: 'live' }, // 'live' | 'scheduled' | 'ended'
+  streamType: { type: String, default: 'youtube' }, // 'youtube' | 'webrtc' | 'meet' | 'direct_url' | 'pdf_only'
+  streamUrl: { type: String, default: '' },
+  pinnedNote: { type: String, default: '' },
+  scheduledAt: { type: String, default: '' },
+  startedAt: { type: String, default: '' },
+  endedAt: { type: String, default: '' },
+  livePdf: {
+    hasPdf: { type: Boolean, default: false },
+    materialId: { type: String, default: '' },
+    title: { type: String, default: '' },
+    pdfUrl: { type: String, default: '' },
+    totalPages: { type: Number, default: 1 },
+    currentPage: { type: Number, default: 1 },
+    allowDownload: { type: Boolean, default: true },
+    publishedToVault: { type: Boolean, default: false },
+    annotations: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    laserPointer: { type: mongoose.Schema.Types.Mixed, default: null },
+    updatedAt: { type: Number, default: 0 }
+  },
+  chatMessages: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  createdAt: { type: Date, default: Date.now }
+}, { strict: false });
+
+const LiveSignalSchema = new mongoose.Schema({
+  id: String,
+  classId: String,
+  fromPeerId: String,
+  toPeerId: String,
+  type: String, // 'viewer-join' | 'offer' | 'answer' | 'ice' | 'broadcaster-ready'
+  payload: mongoose.Schema.Types.Mixed,
+  createdAt: { type: Number, default: () => Date.now() }
+}, { strict: false });
+
 export const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 export const CourseModel = mongoose.models.Course || mongoose.model('Course', CourseSchema);
 export const StudyMaterialModel = mongoose.models.StudyMaterial || mongoose.model('StudyMaterial', StudyMaterialSchema);
@@ -345,6 +387,8 @@ export const TeacherTaskModel = mongoose.models.TeacherTask || mongoose.model('T
 export const StudentAttendanceModel = mongoose.models.StudentAttendance || mongoose.model('StudentAttendance', StudentAttendanceSchema);
 export const StaffLeaveModel = mongoose.models.StaffLeave || mongoose.model('StaffLeave', StaffLeaveSchema);
 export const HolidayModel = mongoose.models.Holiday || mongoose.model('Holiday', HolidaySchema);
+export const LiveClassModel = mongoose.models.LiveClass || mongoose.model('LiveClass', LiveClassSchema);
+export const LiveSignalModel = mongoose.models.LiveSignal || mongoose.model('LiveSignal', LiveSignalSchema);
 
 // Full Comprehensive Seed Dataset (Matches 100% of Frontend Needs)
 const defaultData = {
@@ -726,7 +770,8 @@ const defaultData = {
   staffLeaves: [],
   holidays: [],
   teacherTasks: [],
-  studentAttendance: []
+  studentAttendance: [],
+  liveClasses: []
 };
 
 // In-memory cache fallback for serverless execution

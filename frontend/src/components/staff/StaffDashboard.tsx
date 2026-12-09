@@ -24,9 +24,11 @@ import {
   BookOpen,
   ArrowRight,
   ArrowLeft,
-  FileText
+  FileText,
+  Radio
 } from 'lucide-react';
 import { StaffLeaveCalendar } from './StaffLeaveCalendar';
+import { TeacherLiveStudio } from '../live/TeacherLiveStudio';
 
 const COACHING_BRANCHES = [
   'Palahipatti Main Campus (Sindhora Rd)',
@@ -52,6 +54,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
     studentAttendanceRecords,
     staffLeaves,
     holidays,
+    liveClasses,
     applyStaffLeave,
     deleteStaffLeave,
     submitTeacherWorkReport,
@@ -67,7 +70,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Active dashboard tab
-  const [activeTab, setActiveTab] = useState<'attendance' | 'student-attendance' | 'tasks' | 'admission' | 'my-records' | 'leaves-calendar'>('attendance');
+  const [activeTab, setActiveTab] = useState<'attendance' | 'student-attendance' | 'tasks' | 'admission' | 'my-records' | 'leaves-calendar' | 'live-studio'>('attendance');
 
   // Teacher self-attendance form state
   const [attStatus, setAttStatus] = useState<'Present' | 'Absent' | 'On Leave'>('Present');
@@ -574,6 +577,20 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
           >
             <Calendar className="w-4 h-4" />
             <span>6. Leaves &amp; Holiday Calendar ({holidays.length + staffLeaves.length})</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-staff-live-studio"
+            onClick={() => setActiveTab('live-studio')}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'live-studio'
+                ? 'bg-rose-600 text-white shadow-lg shadow-rose-500/25'
+                : 'bg-rose-950/40 text-rose-300 hover:text-white hover:bg-rose-900/50 border border-rose-800/50'
+            }`}
+          >
+            <Radio className={`w-4 h-4 ${(liveClasses || []).some(c => c.status === 'live') ? 'animate-pulse' : ''}`} />
+            <span>7. Live Stream &amp; Live PDF</span>
           </button>
         </div>
 
@@ -1618,6 +1635,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({ isStandalone = f
               />
             </div>
           </div>
+        )}
+
+        {/* TAB 7: LIVE STREAM & LIVE PDF STUDIO */}
+        {activeTab === 'live-studio' && (
+          <TeacherLiveStudio isAdminMode={false} />
         )}
       </div>
     </div>

@@ -18,6 +18,7 @@ import { WebsiteSettings } from './WebsiteSettings';
 import { MobilePreview } from './MobilePreview';
 import { StaffBranchCommandCenter } from './StaffBranchCommandCenter';
 import { FeeLedgerManager } from './FeeLedgerManager';
+import { TeacherLiveStudio } from '../live/TeacherLiveStudio';
 
 interface AdminPanelProps {
   isStandalone?: boolean;
@@ -31,6 +32,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ isStandalone = false }) 
     <AdminLayout activeTab={activeTab} setActiveTab={setActiveTab} isStandalone={isStandalone}>
       {activeTab === 'overview' && <DashboardOverview onSelectTab={setActiveTab} />}
       {activeTab === 'branches-staff' && <StaffBranchCommandCenter />}
+      {activeTab === 'live-classes' && <TeacherLiveStudio isAdminMode={true} />}
       {activeTab === 'courses' && <CourseManager />}
       {activeTab === 'pdfs' && <BooksPdfManager />}
       {activeTab === 'videos' && <YouTubeManager />}

@@ -49,12 +49,13 @@ export const getPDFs = async (req, res) => {
 };
 
 export const createPDF = async (req, res) => {
-  const { title, category, targetClass, subject, chapter, pages, downloadUrl, isPremium, previewContent } = req.body;
+  const { title, category, targetClass, subject, chapter, pages, downloadUrl, googleDriveUrl, isGoogleDrive, isPremium, previewContent, uploadedBy } = req.body;
 
   if (!title || !targetClass || !subject) {
     return res.status(400).json({ success: false, message: 'PDF title, target class, and subject are required.' });
   }
 
+  const finalDownloadUrl = downloadUrl || googleDriveUrl || './assets/sample_notes.pdf';
   const newPdf = {
     id: `m-${Date.now()}`,
     title: title.trim(),
@@ -63,12 +64,16 @@ export const createPDF = async (req, res) => {
     subject: subject.trim(),
     chapter: chapter ? chapter.trim() : 'General',
     pages: Number(pages) || 10,
-    downloadUrl: downloadUrl || './assets/sample_notes.pdf',
+    downloadUrl: finalDownloadUrl,
+    googleDriveUrl: googleDriveUrl || '',
+    isGoogleDrive: Boolean(isGoogleDrive),
     isPremium: Boolean(isPremium),
     fileType: 'pdf',
     dateAdded: new Date().toISOString().split('T')[0],
     downloadsCount: 0,
-    previewContent: previewContent || 'Verified academic study module.'
+    previewContent: previewContent || 'Verified academic study module.',
+    uploadedBy: uploadedBy || req.user?.name || '',
+    uploadedById: req.user?.id || ''
   };
 
   try {
@@ -92,12 +97,20 @@ export const deletePDF = async (req, res) => {
   try {
     if (mongoose.connection.readyState === 1) {
       const filter = mongoose.isValidObjectId(id) ? { $or: [{ id }, { _id: id }] } : { id };
+      const existing = await StudyMaterialModel.findOne(filter);
+      if (existing && req.user?.role !== 'admin' && existing.uploadedById && existing.uploadedById !== req.user?.id) {
+        return res.status(403).json({ success: false, message: 'Only Admin or the uploader teacher can delete this PDF.' });
+      }
       await StudyMaterialModel.deleteOne(filter);
       return res.json({ success: true, message: 'Study PDF deleted successfully.' });
     }
   } catch (err) {}
 
   const db = getDB();
+  const existingLocal = (db.studyMaterials || []).find(m => m.id === id);
+  if (existingLocal && req.user?.role !== 'admin' && existingLocal.uploadedById && existingLocal.uploadedById !== req.user?.id) {
+    return res.status(403).json({ success: false, message: 'Only Admin or the uploader teacher can delete this PDF.' });
+  }
   db.studyMaterials = (db.studyMaterials || []).filter(m => m.id !== id);
   saveDB(db);
 

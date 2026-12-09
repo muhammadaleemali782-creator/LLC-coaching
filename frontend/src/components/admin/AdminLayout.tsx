@@ -19,7 +19,8 @@ import {
   Bell,
   HelpCircle,
   ArrowLeft,
-  IndianRupee
+  IndianRupee,
+  Radio
 } from 'lucide-react';
 import { Instagram } from '../SocialIcons';
 import { useApp } from '../../context/AppContext';
@@ -27,6 +28,7 @@ import { useApp } from '../../context/AppContext';
 export type AdminTab =
   | 'overview'
   | 'branches-staff'
+  | 'live-classes'
   | 'courses'
   | 'pdfs'
   | 'videos'
@@ -56,6 +58,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ activeTab, setActiveTa
   const navItems = [
     { id: 'overview', label: 'Overview & Live KPIs', icon: LayoutDashboard, badge: null },
     { id: 'branches-staff', label: 'Staff & Branch Command', icon: Users, badge: 'Faculty' },
+    { id: 'live-classes', label: 'Live Stream & Live PDF', icon: Radio, badge: 'LIVE' },
     { id: 'courses', label: 'Academic Courses', icon: GraduationCap, badge: 'Live DB' },
     { id: 'pdfs', label: 'Books & Drive PDFs', icon: FileText, badge: 'Cloud' },
     { id: 'videos', label: 'Video Lectures', icon: Video, badge: null },

@@ -14,7 +14,8 @@ import {
   Image,
   Bell,
   Menu,
-  X
+  X,
+  Radio
 } from 'lucide-react';
 import { NoticeTicker } from './NoticeTicker';
 import defaultLogo from '../assets/logo.jpg';
@@ -33,10 +34,14 @@ export const Navbar: React.FC = () => {
     logoutStudent,
     logoutStaff,
     notices,
+    liveClasses,
+    setSelectedLiveClassForRoom,
     websiteSettings,
     setIsLiveSupportChatOpen,
     showToast
   } = useApp();
+
+  const liveSessionsNow = (liveClasses || []).filter(c => c.status === 'live');
 
   const contactPhone = websiteSettings?.contactPhone || '+91 9250703092';
   const cleanPhone = contactPhone.replace(/[^0-9]/g, '');
@@ -76,6 +81,17 @@ export const Navbar: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 text-[10px] sm:text-[11px] font-bold">
+          {liveSessionsNow.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedLiveClassForRoom(liveSessionsNow[0])}
+              className="bg-rose-600 hover:bg-rose-500 text-white px-2.5 py-0.5 rounded-full flex items-center gap-1 transition-colors whitespace-nowrap shadow-xs cursor-pointer"
+              title={liveSessionsNow[0].title}
+            >
+              <Radio className="w-3 h-3 shrink-0 animate-pulse" />
+              <span>LIVE NOW{liveSessionsNow.length > 1 ? ` (${liveSessionsNow.length})` : ''}</span>
+            </button>
+          )}
           <a href={`tel:${contactPhone}`} className="hover:text-amber-300 flex items-center gap-1 whitespace-nowrap bg-white/10 px-2 py-0.5 rounded-full">
             <Phone className="w-3 h-3 shrink-0" />
             <span className="hidden xs:inline">{contactPhone}</span>

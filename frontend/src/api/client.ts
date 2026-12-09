@@ -444,5 +444,62 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body)
       })
+  },
+
+  // Teacher Live Stream & Live PDF API
+  liveClasses: {
+    getAll: (params?: { status?: string; teacherId?: string; includeEnded?: boolean }) => {
+      const query = new URLSearchParams();
+      if (params?.status) query.append('status', params.status);
+      if (params?.teacherId) query.append('teacherId', params.teacherId);
+      if (params?.includeEnded === false) query.append('includeEnded', 'false');
+      const qs = query.toString();
+      return request<{ success: boolean; count: number; data: any[] }>(`/live-classes${qs ? `?${qs}` : ''}`);
+    },
+    getOne: (id: string, syncOnly = false) =>
+      request<{ success: boolean; data: any }>(`/live-classes/${id}${syncOnly ? '?sync=1' : ''}`),
+    create: (body: any) =>
+      request<{ success: boolean; message: string; data: any }>('/live-classes', {
+        method: 'POST',
+        body: JSON.stringify(body)
+      }),
+    update: (id: string, body: any) =>
+      request<{ success: boolean; message: string; data: any }>(`/live-classes/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      }),
+    updatePdfState: (id: string, body: {
+      currentPage?: number;
+      totalPages?: number;
+      annotations?: any[];
+      laserPointer?: any;
+      allowDownload?: boolean;
+      pinnedNote?: string;
+      pdfUrl?: string;
+      title?: string;
+      hasPdf?: boolean;
+    }) =>
+      request<{ success: boolean; data: any }>(`/live-classes/${id}/pdf-state`, {
+        method: 'PATCH',
+        body: JSON.stringify(body)
+      }),
+    sendChat: (id: string, body: { senderName: string; senderRole?: string; text: string }) =>
+      request<{ success: boolean; data: any; chatMessages: any[] }>(`/live-classes/${id}/chat`, {
+        method: 'POST',
+        body: JSON.stringify(body)
+      }),
+    delete: (id: string) =>
+      request<{ success: boolean; message: string }>(`/live-classes/${id}`, {
+        method: 'DELETE'
+      }),
+    postSignal: (id: string, body: { fromPeerId: string; toPeerId: string; type: string; payload?: any }) =>
+      request<{ success: boolean; data: any }>(`/live-classes/${id}/signal`, {
+        method: 'POST',
+        body: JSON.stringify(body)
+      }),
+    getSignals: (id: string, peerId: string, since = 0) =>
+      request<{ success: boolean; data: any[] }>(
+        `/live-classes/${id}/signals?peerId=${encodeURIComponent(peerId)}&since=${since}`
+      )
   }
 };

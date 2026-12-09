@@ -14,12 +14,14 @@ import {
   HelpCircle,
   Clock,
   Layers,
-  ArrowDownToLine
+  ArrowDownToLine,
+  Radio
 } from 'lucide-react';
 import { AdBanner } from './ads/AdBanner';
 
 export const StudyMaterialSection: React.FC = () => {
-  const { studyMaterials, setSelectedDocForPreview, showToast, isInitialSyncLoading } = useApp();
+  const { studyMaterials, liveClasses, setSelectedDocForPreview, setSelectedLiveClassForRoom, showToast, isInitialSyncLoading } = useApp();
+  const livePdfSessions = (liveClasses || []).filter(c => c.status === 'live' && c.livePdf?.hasPdf);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -129,6 +131,41 @@ export const StudyMaterialSection: React.FC = () => {
             Download verified formula sheets, handwritten notes, sample question banks, and computer shortcut cards.
           </p>
         </div>
+
+        {/* Live Class PDF Active Strip */}
+        {livePdfSessions.length > 0 && (
+          <div className="mb-6 bg-gradient-to-r from-rose-50 via-white to-blue-50 border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-3">
+              <Radio className="w-4 h-4 text-rose-600 animate-pulse" />
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">Live Class PDF Active Right Now</h3>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {livePdfSessions.map(s => (
+                <div key={s.id} className="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${s.status === 'live' ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-800'}`}>
+                        {s.status === 'live' ? 'LIVE' : 'SCHEDULED'}
+                      </span>
+                      <span className="text-[10px] font-bold text-blue-700">
+                        Page {s.livePdf?.currentPage || 1}/{s.livePdf?.totalPages || 1}
+                      </span>
+                    </div>
+                    <p className="font-bold text-slate-900 text-xs truncate">{s.livePdf?.title || s.title}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{s.teacherName} - {s.subject}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLiveClassForRoom(s)}
+                    className="px-3 py-2 rounded-lg bg-[#0066FF] hover:bg-blue-700 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    Open Live Classroom
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Dynamic Study Vault Advertisement Banner */}
         <AdBanner placement="study_vault" />
