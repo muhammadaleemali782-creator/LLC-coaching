@@ -184,30 +184,6 @@ export const Hero: React.FC = () => {
                         <span className="text-[9px] font-black text-rose-700 shrink-0 bg-rose-100/70 px-1.5 py-0.5 rounded ml-1">Free</span>
                       </button>
                     </li>
-                    <li>
-                      <button
-                        onClick={() => navigateTo('reviews', 'reviews-section')}
-                        className="w-full text-left px-3 py-2 sm:py-2.5 rounded-xl hover:bg-blue-50 hover:text-[#0B3B95] transition-colors flex items-center justify-between border border-slate-100 bg-slate-50/80 active:scale-[0.99]"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-amber-600 text-base shrink-0">💬</span>
-                          <span className="font-bold text-[11px] sm:text-xs text-slate-800 leading-tight">Public Comments &amp; Reviews</span>
-                        </div>
-                        <span className="text-[9px] font-black text-amber-700 shrink-0 bg-amber-100/70 px-1.5 py-0.5 rounded ml-1">Post</span>
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        onClick={() => setIsLiveSupportChatOpen(true)}
-                        className="w-full text-left px-3 py-2 sm:py-2.5 rounded-xl hover:bg-emerald-50 hover:text-emerald-800 transition-colors flex items-center justify-between border border-emerald-100 bg-emerald-50/60 active:scale-[0.99]"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-emerald-600 text-base shrink-0">🤖</span>
-                          <span className="font-bold text-[11px] sm:text-xs text-slate-800 leading-tight">Smart AI Bot &amp; Ask Query</span>
-                        </div>
-                        <span className="text-[9px] font-black text-emerald-700 shrink-0 bg-emerald-100 px-1.5 py-0.5 rounded ml-1">Live</span>
-                      </button>
-                    </li>
                   </ul>
                 </div>
 
