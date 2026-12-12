@@ -623,6 +623,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       try {
+        if (localStorage.getItem('lcc_settings_pending_sync') === '1' && (hasAdminToken || localStorage.getItem('lcc_auth_token'))) {
+          try {
+            const pendingSettings = loadSaved<any>('lcc_website_settings', null);
+            if (pendingSettings && typeof pendingSettings === 'object') {
+              const { _id: _pId, __v: _pV, createdAt: _pC, updatedAt: _pU, ...pendingClean } = pendingSettings;
+              await api.settings.update(pendingClean);
+              localStorage.removeItem('lcc_settings_pending_sync');
+              localStorage.setItem('lcc_settings_write_ts', String(Date.now()));
+            }
+          } catch {}
+        }
+
         const [
           adsRes,
           pdfsRes,
@@ -694,49 +706,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setIfChanged(setSocialLinks, 'lcc_social_links', socsRes.value.data);
         }
         if (setsRes.status === 'fulfilled' && setsRes.value?.data) {
-          const { _id, __v, ...cloudSets } = setsRes.value.data;
-          setWebsiteSettings(prev => {
-            const localOverrides = loadSaved<Record<string, any>>('lcc_visual_overrides', {});
-            const allOverrides = (cloudSets.visualOverrides && typeof cloudSets.visualOverrides === 'object')
-              ? cloudSets.visualOverrides
-              : (prev.visualOverrides || localOverrides || {});
-            const directorOverride = allOverrides['div#hero-leadership-box > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > img:nth-of-type(1)']?.value
-              || allOverrides['section#about-section > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > img:nth-of-type(1)']?.value;
-            const resolvedDirectorPhoto = resolveAssetUrl(cloudSets.directorPhotoUrl || directorOverride || prev.directorPhotoUrl || './assets/founder.png');
+          const hasPendingLocal = localStorage.getItem('lcc_settings_pending_sync') === '1';
+          const lastWriteTs = Number(localStorage.getItem('lcc_settings_write_ts') || '0');
+          const isRecentLocalWrite = lastWriteTs > 0 && Date.now() - lastWriteTs < 20000;
+          if (!hasPendingLocal && !isRecentLocalWrite) {
+            const { _id, __v, ...cloudSets } = setsRes.value.data;
+            setWebsiteSettings(prev => {
+              const localOverrides = loadSaved<Record<string, any>>('lcc_visual_overrides', {});
+              const cloudOverridesValid =
+                cloudSets.visualOverrides && typeof cloudSets.visualOverrides === 'object' && !Array.isArray(cloudSets.visualOverrides);
+              const allOverrides = cloudOverridesValid
+                ? cloudSets.visualOverrides
+                : (prev.visualOverrides || localOverrides || {});
+              const directorOverride = allOverrides['div#hero-leadership-box > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > img:nth-of-type(1)']?.value
+                || allOverrides['section#about-section > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > img:nth-of-type(1)']?.value;
+              const resolvedDirectorPhoto = resolveAssetUrl(cloudSets.directorPhotoUrl || directorOverride || prev.directorPhotoUrl || './assets/founder.png');
 
-            const resolvedDirectorName = (cloudSets.directorName && cloudSets.directorName !== 'Aman Arora')
-              ? cloudSets.directorName
-              : (prev.directorName && prev.directorName !== 'Aman Arora' ? prev.directorName : 'Aman Singh Gautam');
+              const resolvedDirectorName = (cloudSets.directorName && cloudSets.directorName !== 'Aman Arora')
+                ? cloudSets.directorName
+                : (prev.directorName && prev.directorName !== 'Aman Arora' ? prev.directorName : 'Aman Singh Gautam');
 
-            const resolvedLogo = resolveAssetUrl(cloudSets.logoUrl || prev.logoUrl || './logo.jpg');
-            const resolvedFavicon = resolveAssetUrl(cloudSets.faviconUrl || prev.faviconUrl || './logo.jpg');
+              const resolvedLogo = resolveAssetUrl(cloudSets.logoUrl || prev.logoUrl || './logo.jpg');
+              const resolvedFavicon = resolveAssetUrl(cloudSets.faviconUrl || prev.faviconUrl || './logo.jpg');
 
-            const merged: WebsiteSettings = {
-              ...prev,
-              ...cloudSets,
-              directorPhotoUrl: resolvedDirectorPhoto,
-              logoUrl: resolvedLogo,
-              faviconUrl: resolvedFavicon,
-              heroPosterUrl: resolveAssetUrl(cloudSets.heroPosterUrl || prev.heroPosterUrl),
-              directorName: resolvedDirectorName,
-              contactPhone: cloudSets.contactPhone || prev.contactPhone || '+91 9250703092',
-              officeHours: cloudSets.officeHours || prev.officeHours || 'Monday to Saturday: 7:00 AM – 7:30 PM\nSunday: 9:00 AM – 1:00 PM (Mock Tests & Doubt Clinics)',
-              instituteSubtagline: cloudSets.instituteSubtagline || prev.instituteSubtagline || '(A Premier Coaching Institute for School Academics, Computer DCA & Spoken English)',
-              ratingBadgeTop: cloudSets.ratingBadgeTop || prev.ratingBadgeTop || 'RATED',
-              ratingBadgeGrade: cloudSets.ratingBadgeGrade || prev.ratingBadgeGrade || 'A++',
-              ratingBadgeSub: cloudSets.ratingBadgeSub || prev.ratingBadgeSub || 'TOP #1',
-              contactAddress: cloudSets.contactAddress || prev.contactAddress || 'Palahipatti, Varanasi, Sindhora Road — Near Union Bank',
-              visualOverrides: allOverrides
-            };
-            try {
-              if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
-            } catch {}
-            saveItem('lcc_website_settings', merged);
-            if (merged.visualOverrides) {
-              saveItem('lcc_visual_overrides', merged.visualOverrides);
-            }
-            return merged;
-          });
+              const merged: WebsiteSettings = {
+                ...prev,
+                ...cloudSets,
+                directorPhotoUrl: resolvedDirectorPhoto,
+                logoUrl: resolvedLogo,
+                faviconUrl: resolvedFavicon,
+                heroPosterUrl: resolveAssetUrl(cloudSets.heroPosterUrl || prev.heroPosterUrl),
+                directorName: resolvedDirectorName,
+                contactPhone: cloudSets.contactPhone || prev.contactPhone || '+91 9250703092',
+                officeHours: cloudSets.officeHours || prev.officeHours || 'Monday to Saturday: 7:00 AM \u2013 7:30 PM\nSunday: 9:00 AM \u2013 1:00 PM (Mock Tests & Doubt Clinics)',
+                instituteSubtagline: cloudSets.instituteSubtagline || prev.instituteSubtagline || '(A Premier Coaching Institute for School Academics, Computer DCA & Spoken English)',
+                ratingBadgeTop: cloudSets.ratingBadgeTop || prev.ratingBadgeTop || 'RATED',
+                ratingBadgeGrade: cloudSets.ratingBadgeGrade || prev.ratingBadgeGrade || 'A++',
+                ratingBadgeSub: cloudSets.ratingBadgeSub || prev.ratingBadgeSub || 'TOP #1',
+                contactAddress: cloudSets.contactAddress || prev.contactAddress || 'Palahipatti, Varanasi, Sindhora Road \u2014 Near Union Bank',
+                visualOverrides: allOverrides
+              };
+              try {
+                if (JSON.stringify(prev) === JSON.stringify(merged)) return prev;
+              } catch {}
+              saveItem('lcc_website_settings', merged);
+              if (merged.visualOverrides) {
+                saveItem('lcc_visual_overrides', merged.visualOverrides);
+              }
+              return merged;
+            });
+          }
         }
         if (coursesRes.status === 'fulfilled' && Array.isArray(coursesRes.value?.data)) {
           setIfChanged(setCourses, 'lcc_courses', coursesRes.value.data);
@@ -1536,12 +1555,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateWebsiteSettings = async (settings: Partial<WebsiteSettings>): Promise<boolean> => {
     // Strip immutable MongoDB fields before sending PUT /api/settings
     const { _id, __v, ...cleanSettings } = settings as any;
+    try {
+      localStorage.setItem('lcc_settings_write_ts', String(Date.now()));
+    } catch {}
     setIsVisualSettingsSyncing(true);
     try {
       const res = await api.settings.update(cleanSettings);
       if (res && res.data) {
+        const { _id: _savedId, __v: _savedV, ...savedCloud } = res.data as any;
+        try {
+          localStorage.removeItem('lcc_settings_pending_sync');
+          localStorage.setItem('lcc_settings_write_ts', String(Date.now()));
+        } catch {}
         setWebsiteSettings(prev => {
-          const merged = { ...prev, ...res.data };
+          const merged = { ...prev, ...savedCloud };
           saveItem('lcc_website_settings', merged);
           if (merged.visualOverrides) {
             saveItem('lcc_visual_overrides', merged.visualOverrides);
@@ -1557,7 +1584,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e: any) {
       console.warn('Settings cloud sync note:', e.message);
       setIsVisualSettingsSyncing(false);
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const isAuthErr = e?.status === 401 || e?.status === 403;
+      if (!isAuthErr) {
         setWebsiteSettings(prev => {
           const updated = { ...prev, ...cleanSettings };
           saveItem('lcc_website_settings', updated);
@@ -1566,7 +1594,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
           return updated;
         });
-        showToast('Saved locally while offline.', 'info');
+        try {
+          localStorage.setItem('lcc_settings_pending_sync', '1');
+          localStorage.setItem('lcc_settings_write_ts', String(Date.now()));
+        } catch {}
+        const msg =
+          typeof navigator !== 'undefined' && navigator.onLine === false
+            ? 'Saved on device while offline — will auto-sync online.'
+            : 'Cloud connection busy — saved on device and queued to sync.';
+        showToast(msg, 'info');
         return true;
       }
       showToast(e?.message || 'Cloud save failed. Please retry.', 'error');

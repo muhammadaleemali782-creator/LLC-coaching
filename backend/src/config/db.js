@@ -186,6 +186,7 @@ const SettingSchema = new mongoose.Schema({
   contactPhone: String,
   contactEmail: String,
   contactAddress: String,
+  officeHours: String,
   googleMapsEmbedUrl: { type: String, default: '' },
   emergencyAlertText: String,
   noticeTickerSpeed: String,
@@ -699,17 +700,26 @@ let cachedPromise = null;
 export let lastMongoError = null;
 
 // Connect to Online MongoDB Atlas with cached connection for Serverless
-export const connectOnlineMongoDB = async () => {
-  if (mongoose.connection.readyState === 1) {
+export const connectOnlineMongoDB = async (forceReconnect = false) => {
+  if (!forceReconnect && mongoose.connection.readyState === 1) {
     return true;
+  }
+
+  if (forceReconnect) {
+    cachedPromise = null;
+    if (mongoose.connection.readyState !== 0) {
+      try {
+        await mongoose.disconnect();
+      } catch {}
+    }
   }
 
   const mongoUri = process.env.MONGODB_URI || DEFAULT_ATLAS_URI;
 
   if (!cachedPromise) {
     const opts = {
-      serverSelectionTimeoutMS: 7000,
-      connectTimeoutMS: 7000,
+      serverSelectionTimeoutMS: 4500,
+      connectTimeoutMS: 4500,
       socketTimeoutMS: 20000,
       maxPoolSize: 5,
       minPoolSize: 0,

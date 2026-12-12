@@ -120,7 +120,7 @@ const requireLiveMongoOnVercel = (req, res, next) => {
   }
   next();
 };
-app.use(['/api/inquiries', '/api/staff', '/api/payments/transactions', '/api/auth/users'], requireLiveMongoOnVercel);
+app.use(['/api/inquiries', '/api/staff', '/api/payments/transactions', '/api/auth/users', '/api/settings'], requireLiveMongoOnVercel);
 
 // REST API Endpoints with rate-limiting on auth
 app.use('/api/auth', rateLimitAuth(25, 60 * 1000), authRoutes);

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Award, Download, Lock, X, ChevronLeft, ChevronRight, Maximize2, Shield, Calendar, Tag } from 'lucide-react';
+import { Award, Download, Lock, X, ChevronLeft, ChevronRight, Maximize2, Shield, Calendar, Tag, ZoomIn, ZoomOut } from 'lucide-react';
 import { normalizeImageUrl } from '../utils/imageCompressor';
 import { GalleryItem } from '../types';
 import { toast } from 'sonner';
@@ -10,6 +10,11 @@ export const GallerySection: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activePhotoIndex, setActivePhotoIndex] = useState<number | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [zoomScale, setZoomScale] = useState<number>(1);
+
+  useEffect(() => {
+    setZoomScale(1);
+  }, [activePhotoIndex]);
 
   const categories = React.useMemo(() => {
     const presets = [
@@ -268,7 +273,46 @@ export const GallerySection: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
+                {/* Zoom In / Out Controls */}
+                <div
+                  onClick={e => e.stopPropagation()}
+                  className="flex items-center gap-1 px-1.5 py-1 rounded-xl bg-neutral-800/90 border border-neutral-700"
+                >
+                  <button
+                    id="btn-gallery-zoom-out"
+                    type="button"
+                    onClick={() => setZoomScale(z => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                    disabled={zoomScale <= 0.5}
+                    className="p-1.5 rounded-lg hover:bg-neutral-700 text-neutral-200 hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    title="Zoom Out"
+                    aria-label="Zoom Out"
+                  >
+                    <ZoomOut className="w-4 h-4" />
+                  </button>
+                  <button
+                    id="btn-gallery-zoom-reset"
+                    type="button"
+                    onClick={() => setZoomScale(1)}
+                    className="px-2 py-1 rounded-lg hover:bg-neutral-700 text-[11px] font-mono font-bold text-neutral-200 min-w-[46px] text-center cursor-pointer transition-colors"
+                    title="Reset Zoom (100%)"
+                    aria-label="Reset Zoom"
+                  >
+                    {Math.round(zoomScale * 100)}%
+                  </button>
+                  <button
+                    id="btn-gallery-zoom-in"
+                    type="button"
+                    onClick={() => setZoomScale(z => Math.min(3, Number((z + 0.25).toFixed(2))))}
+                    disabled={zoomScale >= 3}
+                    className="p-1.5 rounded-lg hover:bg-neutral-700 text-neutral-200 hover:text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    title="Zoom In"
+                    aria-label="Zoom In"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+                </div>
+
                 {/* Download Action */}
                 {activePhoto.allowDownload !== false ? (
                   <button
@@ -299,7 +343,7 @@ export const GallerySection: React.FC = () => {
             </div>
 
             {/* Center Image Canvas with Navigation Arrows */}
-            <div className="relative flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden select-none">
+            <div className="relative flex-1 min-h-0 flex items-center justify-center p-2 sm:p-6 select-none">
               {/* Previous Photo Button */}
               <button
                 onClick={e => {
@@ -312,27 +356,43 @@ export const GallerySection: React.FC = () => {
                 <ChevronLeft className="w-6 h-6" />
               </button>
 
-              {/* Protected Image Display */}
-              <div className="relative max-w-full max-h-[75vh] flex items-center justify-center">
-                <img
-                  src={normalizeImageUrl(activePhoto.imageUrl)}
-                  alt={activePhoto.title}
-                  referrerPolicy="no-referrer"
-                  onError={(e: any) => {
-                    if (!e.currentTarget.dataset.fb) {
-                      e.currentTarget.dataset.fb = '1';
-                      e.currentTarget.src = './assets/admin_gallery_1.jpg';
-                    }
-                  }}
-                  onContextMenu={e => e.preventDefault()}
-                  onDragStart={e => e.preventDefault()}
-                  className="max-h-[72vh] max-w-[92vw] sm:max-w-[85vw] object-contain rounded-2xl shadow-2xl border border-neutral-800 protected-media select-none pointer-events-auto"
-                />
+              {/* Scrollable Zoom Viewport */}
+              <div
+                className={`w-full h-full flex items-center justify-center ${
+                  zoomScale > 1 ? 'overflow-auto' : 'overflow-hidden'
+                }`}
+              >
+                {/* Protected Image Display */}
+                <div className="relative max-w-full max-h-[75vh] flex items-center justify-center">
+                  <img
+                    id="gallery-lightbox-image"
+                    src={normalizeImageUrl(activePhoto.imageUrl)}
+                    alt={activePhoto.title}
+                    referrerPolicy="no-referrer"
+                    onClick={e => e.stopPropagation()}
+                    onDoubleClick={e => {
+                      e.stopPropagation();
+                      setZoomScale(z => (z === 1 ? 2 : 1));
+                    }}
+                    onError={(e: any) => {
+                      if (!e.currentTarget.dataset.fb) {
+                        e.currentTarget.dataset.fb = '1';
+                        e.currentTarget.src = './assets/admin_gallery_1.jpg';
+                      }
+                    }}
+                    onContextMenu={e => e.preventDefault()}
+                    onDragStart={e => e.preventDefault()}
+                    style={{ transform: `scale(${zoomScale})`, transformOrigin: 'center center' }}
+                    className={`max-h-[72vh] max-w-[92vw] sm:max-w-[85vw] object-contain rounded-2xl shadow-2xl border border-neutral-800 protected-media select-none pointer-events-auto transition-transform duration-200 ease-out ${
+                      zoomScale > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'
+                    }`}
+                  />
 
-                {/* Anti-Scrape Watermark / DRM Overlay */}
-                <div className="absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-neutral-700/60 text-[10px] text-neutral-300 font-mono flex items-center gap-1.5 pointer-events-none select-none">
-                  <Shield className="w-3 h-3 text-blue-400" />
-                  <span>Learning Coaching Center (L.C.C.) Official</span>
+                  {/* Anti-Scrape Watermark / DRM Overlay */}
+                  <div className="absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-neutral-700/60 text-[10px] text-neutral-300 font-mono flex items-center gap-1.5 pointer-events-none select-none">
+                    <Shield className="w-3 h-3 text-blue-400" />
+                    <span>Learning Coaching Center (L.C.C.) Official</span>
+                  </div>
                 </div>
               </div>
 

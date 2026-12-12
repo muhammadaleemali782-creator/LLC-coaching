@@ -170,24 +170,57 @@ const MainContent: React.FC = () => {
     }
   }, [setIsStudentAuthModalOpen]);
 
-  // Synchronously apply Visual Editor overrides before paint & smoothly hydrate with skeleton during reload/save
+  // Synchronously apply Visual Editor overrides before paint & persist across React re-renders
   React.useLayoutEffect(() => {
     const overrides = websiteSettings?.visualOverrides;
     if (!overrides || Object.keys(overrides).length === 0) return;
 
-    applyVisualOverrides(overrides, { hydrating: isVisualSettingsSyncing });
-    const timer = setTimeout(() => {
-      applyVisualOverrides(overrides, { hydrating: isVisualSettingsSyncing });
-    }, 60);
+    let rafId = 0;
+    let isApplying = false;
+    let observer: MutationObserver | null = null;
 
-    return () => clearTimeout(timer);
+    const runApply = () => {
+      if (isApplying || document.getElementById('visual-editor-modal')) return;
+      isApplying = true;
+      try {
+        applyVisualOverrides(overrides, { hydrating: isVisualSettingsSyncing });
+      } finally {
+        observer?.takeRecords();
+        isApplying = false;
+      }
+    };
+
+    const rootEl = document.getElementById('root');
+    observer = rootEl
+      ? new MutationObserver(() => {
+          if (isApplying || document.getElementById('visual-editor-modal')) return;
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(runApply);
+        })
+      : null;
+
+    runApply();
+    const timer = setTimeout(runApply, 60);
+    const lateTimer = setTimeout(runApply, 250);
+
+    if (rootEl && observer) {
+      observer.observe(rootEl, { childList: true, subtree: true, characterData: true });
+    }
+
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(lateTimer);
+      if (rafId) cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
   }, [
-    websiteSettings?.visualOverrides,
+    websiteSettings,
     activeView,
     courses,
     notices,
     galleryItems,
     videos,
+    isAdminAuthenticated,
     isInitialSyncLoading,
     isVisualSettingsSyncing
   ]);

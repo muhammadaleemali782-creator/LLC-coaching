@@ -74,11 +74,32 @@ export const ContactSection: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-card-clean flex items-start gap-4">
-              <div className="p-3 rounded-2xl bg-blue-50 text-[#0066FF] shrink-0">
+            <div
+              onClick={() => {
+                if (typeof document !== 'undefined' && document.body.classList.contains('visual-editor-mode-active')) {
+                  return;
+                }
+                const telHref = `tel:${phone.replace(/[^\d+]/g, '')}`;
+                window.location.href = telHref;
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  if (typeof document !== 'undefined' && document.body.classList.contains('visual-editor-mode-active')) {
+                    return;
+                  }
+                  e.preventDefault();
+                  window.location.href = `tel:${phone.replace(/[^\d+]/g, '')}`;
+                }
+              }}
+              aria-label={`Call ${phone}`}
+              className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-card-clean flex items-start gap-4 cursor-pointer hover:border-blue-300 hover:shadow-md transition-all group"
+            >
+              <div className="p-3 rounded-2xl bg-blue-50 text-[#0066FF] group-hover:bg-[#0066FF] group-hover:text-white transition-colors shrink-0">
                 <Phone className="w-6 h-6" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h4 className="text-sm font-black text-slate-900 mb-1">Helpline Phone</h4>
                 <p className="text-xs text-slate-600 font-medium">
                   {phone}
@@ -86,6 +107,19 @@ export const ContactSection: React.FC = () => {
                 <span className="text-[11px] text-emerald-600 font-bold block mt-1">
                   Director: {director}
                 </span>
+                <a
+                  id="btn-contact-direct-call"
+                  href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (typeof document !== 'undefined' && document.body.classList.contains('visual-editor-mode-active')) {
+                      e.preventDefault();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 mt-2 text-[11px] font-black text-[#0066FF] hover:underline"
+                >
+                  Tap to Call
+                </a>
               </div>
             </div>
 
