@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'lcc-shell-v6';
+const SHELL_CACHE = 'lcc-shell-v7';
 const API_CACHE = 'lcc-api-v1';
 const BASE_ASSETS = ['/', '/index.html', '/logo.jpg', '/manifest.json'];
 

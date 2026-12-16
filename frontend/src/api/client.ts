@@ -27,8 +27,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}, attempt =
 
   try {
     const res = await fetch(url, { cache: 'no-store', ...options, headers });
-    if (res.status === 503 && attempt < 3) {
-      await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+    if (res.status === 503 && attempt < 4) {
+      await new Promise(r => setTimeout(r, 600 * (attempt + 1)));
       return request<T>(endpoint, options, attempt + 1);
     }
     const contentType = res.headers.get('content-type') || '';

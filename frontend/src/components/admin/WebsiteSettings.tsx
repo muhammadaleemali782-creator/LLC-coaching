@@ -74,9 +74,52 @@ export const WebsiteSettings: React.FC = () => {
     setIsSaving(true);
     setSaveSuccess(false);
     try {
+      const nextOverrides = { ...(websiteSettings.visualOverrides || {}) };
+      const trackedFields: Array<keyof typeof form> = [
+        'instituteName',
+        'shortName',
+        'instituteTagline',
+        'directorName',
+        'contactPhone',
+        'officeHours',
+        'contactEmail',
+        'contactAddress',
+        'emergencyAlertText',
+        'heroBadgeText',
+        'logoUrl',
+        'directorPhotoUrl'
+      ];
+      trackedFields.forEach(fieldKey => {
+        const oldVal = String(websiteSettings[fieldKey] || '').trim();
+        const newVal = String(form[fieldKey] || '').trim();
+        if (oldVal !== newVal) {
+          Object.entries(nextOverrides).forEach(([k, ov]: [string, any]) => {
+            if (!ov) return;
+            const ovOrig = String(ov.originalValue || '').trim();
+            const ovVal = String(ov.value || '').trim();
+            const isContactHours =
+              fieldKey === 'officeHours' &&
+              k.includes('section#contact-section') &&
+              (k.includes('div:nth-of-type(3) > div:nth-of-type(2) > p') || k.includes('div:nth-of-type(3) > div:nth-of-type(2) > h4'));
+            const isContactPhone =
+              fieldKey === 'contactPhone' &&
+              k.includes('section#contact-section') &&
+              k.includes('div:nth-of-type(2) > div:nth-of-type(2) > p');
+            const isContactAddr =
+              fieldKey === 'contactAddress' &&
+              k.includes('section#contact-section') &&
+              k.includes('div:nth-of-type(1) > div:nth-of-type(2) > p');
+            if ((oldVal && (ovOrig === oldVal || ovVal === oldVal)) || isContactHours || isContactPhone || isContactAddr) {
+              delete nextOverrides[k];
+            }
+          });
+        }
+      });
+
       await updateWebsiteSettings({
         ...form,
-        phone: form.contactPhone
+        phone: form.contactPhone,
+        visualOverrides: nextOverrides
       });
       setSaveSuccess(true);
       showToast('Settings, branding & Google Maps location permanently saved to MongoDB Atlas!', 'success');

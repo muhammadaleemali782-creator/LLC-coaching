@@ -1585,28 +1585,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('Settings cloud sync note:', e.message);
       setIsVisualSettingsSyncing(false);
       const isAuthErr = e?.status === 401 || e?.status === 403;
-      if (!isAuthErr) {
-        setWebsiteSettings(prev => {
-          const updated = { ...prev, ...cleanSettings };
-          saveItem('lcc_website_settings', updated);
-          if (updated.visualOverrides) {
-            saveItem('lcc_visual_overrides', updated.visualOverrides);
-          }
-          return updated;
-        });
-        try {
-          localStorage.setItem('lcc_settings_pending_sync', '1');
-          localStorage.setItem('lcc_settings_write_ts', String(Date.now()));
-        } catch {}
-        const msg =
-          typeof navigator !== 'undefined' && navigator.onLine === false
-            ? 'Saved on device while offline — will auto-sync online.'
-            : 'Cloud connection busy — saved on device and queued to sync.';
-        showToast(msg, 'info');
-        return true;
+      setWebsiteSettings(prev => {
+        const updated = { ...prev, ...cleanSettings };
+        saveItem('lcc_website_settings', updated);
+        if (updated.visualOverrides) {
+          saveItem('lcc_visual_overrides', updated.visualOverrides);
+        }
+        return updated;
+      });
+      try {
+        localStorage.setItem('lcc_settings_pending_sync', '1');
+        localStorage.setItem('lcc_settings_write_ts', String(Date.now()));
+      } catch {}
+      if (isAuthErr) {
+        localStorage.removeItem('lcc_admin_token');
+        setIsAdminAuthModalOpen(true);
+        showToast('Admin session expired - please login again so your changes sync to cloud.', 'error');
+        return false;
       }
-      showToast(e?.message || 'Cloud save failed. Please retry.', 'error');
-      return false;
+      const msg =
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? 'Saved on device while offline - will auto-sync online.'
+          : 'Cloud connection busy - saved on device and queued to sync.';
+      showToast(msg, 'info');
+      return true;
     }
   };
 

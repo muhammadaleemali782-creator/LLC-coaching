@@ -1530,7 +1530,7 @@ export const LiveVisualEditor: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <div className="sticky -bottom-6 bg-slate-950/95 backdrop-blur-md py-3 -mx-6 px-6 z-10 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
               {hasExistingOverride ? (
                 <button
                   type="button"

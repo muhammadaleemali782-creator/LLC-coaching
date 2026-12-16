@@ -714,7 +714,7 @@ export const connectOnlineMongoDB = async (forceReconnect = false) => {
         await mongoose.disconnect();
       } catch {}
     }
-  } else if (lastMongoFailAt && Date.now() - lastMongoFailAt < (process.env.VERCEL ? 4000 : 20000)) {
+  } else if (!process.env.VERCEL && lastMongoFailAt && Date.now() - lastMongoFailAt < 20000) {
     return false;
   }
 
@@ -722,8 +722,8 @@ export const connectOnlineMongoDB = async (forceReconnect = false) => {
 
   if (!cachedPromise) {
     const opts = {
-      serverSelectionTimeoutMS: 4500,
-      connectTimeoutMS: 4500,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
       socketTimeoutMS: 20000,
       maxPoolSize: 5,
       minPoolSize: 0,
@@ -732,21 +732,22 @@ export const connectOnlineMongoDB = async (forceReconnect = false) => {
     };
 
     const connectWithRetry = async () => {
-      try {
-        const res = await mongoose.connect(mongoUri, opts);
-        lastMongoFailAt = 0;
-        return res;
-      } catch (firstErr) {
-        await new Promise(r => setTimeout(r, 400));
+      const delays = process.env.VERCEL ? [400, 800] : [400];
+      let lastErr;
+      for (let i = 0; i <= delays.length; i++) {
         try {
-          const retryRes = await mongoose.connect(mongoUri, opts);
+          const res = await mongoose.connect(mongoUri, opts);
           lastMongoFailAt = 0;
-          return retryRes;
-        } catch (retryErr) {
-          lastMongoFailAt = Date.now();
-          throw retryErr;
+          return res;
+        } catch (err) {
+          lastErr = err;
+          if (i < delays.length) {
+            await new Promise(r => setTimeout(r, delays[i]));
+          }
         }
       }
+      lastMongoFailAt = Date.now();
+      throw lastErr;
     };
 
     cachedPromise = connectWithRetry()
