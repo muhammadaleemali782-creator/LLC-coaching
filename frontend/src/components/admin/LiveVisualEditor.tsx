@@ -137,47 +137,111 @@ export const getEffectiveTextColor = (el: HTMLElement): string => {
   return '#0f172a';
 };
 
-// Finds the cleanest editable text leaf inside a component (preserves SVG icons in buttons/badges)
+const isBrOnlyChildren = (el: HTMLElement): boolean =>
+  Array.from(el.children).every(c => c.tagName === 'BR');
+
+const isIconsAndBrOnly = (el: HTMLElement): boolean =>
+  Array.from(el.children).every(c => {
+    const t = c.tagName.toLowerCase();
+    return t === 'svg' || t === 'br';
+  });
+
+const INLINE_TEXT_TAGS = new Set([
+  'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SPAN', 'LABEL', 'STRONG', 'SMALL', 'B', 'EM', 'I', 'LI', 'TD', 'TH', 'A', 'BUTTON'
+]);
+
+const isInlineOnlyChildren = (el: HTMLElement): boolean =>
+  Array.from(el.children).every(c => {
+    const t = c.tagName.toUpperCase();
+    return t === 'BR' || t === 'SVG' || t === 'SPAN' || t === 'STRONG' || t === 'B' || t === 'SMALL' || t === 'EM' || t === 'I';
+  });
+
+// Read text preserving <br> line breaks and original letter casing
+const readTextWithBreaks = (el: HTMLElement): string => {
+  if (el.children.length === 0) return (el.textContent || '').trim();
+  const clone = el.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+  return (clone.textContent || '').trim();
+};
+
+// Finds the cleanest editable text leaf inside a component (preserves SVG icons & supports multiline <br> leaves)
 const findEditableTextLeaf = (el: HTMLElement): HTMLElement | null => {
-  const textLen = (node: HTMLElement) => (node.innerText || '').trim().length;
-  if (el.children.length === 0 && textLen(el) > 0 && textLen(el) < 600) {
+  const rawText = readTextWithBreaks(el);
+  if ((el.children.length === 0 || isBrOnlyChildren(el)) && rawText.length < 8000) {
+    if (rawText.length > 0 || INLINE_TEXT_TAGS.has(el.tagName)) return el;
+  }
+  if (isIconsAndBrOnly(el) && rawText.length > 0 && rawText.length < 8000) {
     return el;
   }
-  // Check single non-SVG leaf element or first leaf span/text tag inside buttons/headings
-  const candidates = Array.from(el.querySelectorAll('span, strong, b, small, h1, h2, h3, h4, h5, h6, p'))
-    .filter((child): child is HTMLElement => {
-      const h = child as HTMLElement;
-      return h.children.length === 0 && textLen(h) > 0 && textLen(h) < 500;
-    });
-  if (candidates.length === 1) return candidates[0];
-  // Check direct text node inside element containing an SVG icon
-  const hasOnlyTextAndIcons = Array.from(el.children).every(c => c.tagName.toLowerCase() === 'svg');
-  if (hasOnlyTextAndIcons && textLen(el) > 0) return el;
+  const directText = Array.from(el.childNodes)
+    .filter(n => n.nodeType === Node.TEXT_NODE)
+    .map(n => n.textContent || '')
+    .join('')
+    .trim();
+  if (!directText) {
+    const candidates = Array.from(el.querySelectorAll('span, strong, b, small, h1, h2, h3, h4, h5, h6, p'))
+      .filter((child): child is HTMLElement => {
+        const h = child as HTMLElement;
+        const len = readTextWithBreaks(h).length;
+        return (h.children.length === 0 || isBrOnlyChildren(h)) && len > 0 && len < 8000;
+      });
+    if (candidates.length === 1) return candidates[0];
+  }
+  if (INLINE_TEXT_TAGS.has(el.tagName) && isInlineOnlyChildren(el) && rawText.length > 0 && rawText.length < 8000) {
+    return el;
+  }
   return null;
 };
 
 const readTextLeaf = (el: HTMLElement): string => {
-  const textNodes = Array.from(el.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
-  if (el.children.length > 0 && textNodes.length > 0) {
-    return textNodes.map(n => n.textContent || '').join(' ').trim() || el.innerText.trim();
+  if (el.children.length > 0 && isIconsAndBrOnly(el) && !isBrOnlyChildren(el)) {
+    const textNodes = Array.from(el.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
+    const combined = textNodes.map(n => n.textContent || '').join(' ').trim();
+    if (combined) return combined;
   }
-  return el.innerText?.trim() || '';
+  return readTextWithBreaks(el);
 };
 
 const writeTextLeaf = (el: HTMLElement, nextText: string) => {
-  if (el.children.length === 0) {
-    if (el.innerText !== nextText) el.innerText = nextText;
+  if (nextText.includes('\n')) {
+    try {
+      if (window.getComputedStyle(el).whiteSpace === 'normal') {
+        el.style.whiteSpace = 'pre-line';
+      }
+    } catch {}
+  }
+  if (el.children.length === 0 || isBrOnlyChildren(el)) {
+    if (el.textContent !== nextText || el.children.length > 0) {
+      el.textContent = nextText;
+    }
     return;
   }
-  // Preserve SVG icons / child badges by replacing direct text node
-  const textNode = Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim().length > 0);
-  if (textNode) {
-    if (textNode.textContent !== nextText) textNode.textContent = nextText;
-  } else {
-    const leaf = findEditableTextLeaf(el);
-    if (leaf && leaf !== el && leaf.innerText !== nextText) {
-      leaf.innerText = nextText;
+  if (isIconsAndBrOnly(el)) {
+    Array.from(el.querySelectorAll('br')).forEach(br => br.remove());
+    const textNodes = Array.from(el.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
+    const primary = textNodes.find(n => (n.textContent || '').trim().length > 0) || textNodes[0];
+    textNodes.forEach(n => {
+      if (n !== primary) n.remove();
+    });
+    if (primary) {
+      if (primary.textContent !== nextText) primary.textContent = nextText;
+    } else {
+      el.appendChild(document.createTextNode(nextText));
     }
+    return;
+  }
+  const directText = Array.from(el.childNodes)
+    .filter(n => n.nodeType === Node.TEXT_NODE)
+    .map(n => n.textContent || '')
+    .join('')
+    .trim();
+  const leaf = !directText ? findEditableTextLeaf(el) : null;
+  if (leaf && leaf !== el) {
+    writeTextLeaf(leaf, nextText);
+    return;
+  }
+  if (INLINE_TEXT_TAGS.has(el.tagName) && isInlineOnlyChildren(el)) {
+    if (el.textContent !== nextText) el.textContent = nextText;
   }
 };
 
@@ -194,26 +258,44 @@ export const getElementFriendlyInfo = (el: HTMLElement): { name: string; subtitl
     };
   }
 
-  // Exact text elements (even inside buttons, headers, cards, links) stay individually editable
+  // Exact text elements (even inside buttons, headers, cards, links, or with <br> line breaks) stay individually editable
   if (['H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(baseEl.tagName)) {
     return {
       name: `${baseEl.tagName} Heading`,
-      subtitle: baseEl.innerText.trim().slice(0, 42) || 'Heading',
+      subtitle: readTextWithBreaks(baseEl).slice(0, 42) || 'Heading',
       targetEl: baseEl
     };
   }
 
-  if (['P', 'SPAN', 'LABEL', 'STRONG', 'SMALL', 'B', 'LI', 'TD', 'TH'].includes(baseEl.tagName) && baseEl.children.length === 0) {
+  if (['P', 'SPAN', 'LABEL', 'STRONG', 'SMALL', 'B', 'LI', 'TD', 'TH'].includes(baseEl.tagName) && (baseEl.children.length === 0 || isBrOnlyChildren(baseEl) || isInlineOnlyChildren(baseEl))) {
+    const parentBtn = baseEl.closest('button') as HTMLElement | null;
+    if (parentBtn && findEditableTextLeaf(parentBtn) === baseEl) {
+      const txt = readTextWithBreaks(parentBtn);
+      return {
+        name: txt ? `Button: "${txt.slice(0, 26)}"` : 'Action Button',
+        subtitle: parentBtn.id ? `#${parentBtn.id}` : 'Interactive Button',
+        targetEl: parentBtn
+      };
+    }
+    const parentLink = baseEl.closest('a') as HTMLElement | null;
+    if (parentLink && findEditableTextLeaf(parentLink) === baseEl) {
+      const txt = readTextWithBreaks(parentLink);
+      return {
+        name: txt ? `Link: "${txt.slice(0, 26)}"` : 'Navigation Link',
+        subtitle: parentLink.getAttribute('href') || 'Hyperlink',
+        targetEl: parentLink
+      };
+    }
     return {
-      name: baseEl.closest('button') ? 'Button Label' : baseEl.closest('a') ? 'Link Text' : 'Text / Badge',
-      subtitle: baseEl.innerText.trim().slice(0, 42) || 'Text Content',
+      name: parentBtn ? 'Button Label' : parentLink ? 'Link Text' : 'Text / Badge',
+      subtitle: readTextWithBreaks(baseEl).slice(0, 42) || 'Text Content',
       targetEl: baseEl
     };
   }
 
   if (baseEl.tagName === 'BUTTON' || baseEl.closest('button')) {
     const btn = (baseEl.tagName === 'BUTTON' ? baseEl : baseEl.closest('button')) as HTMLElement;
-    const txt = btn.innerText.trim();
+    const txt = readTextWithBreaks(btn);
     return {
       name: txt ? `Button: "${txt.slice(0, 26)}"` : 'Action Button',
       subtitle: btn.id ? `#${btn.id}` : 'Interactive Button',
@@ -223,7 +305,7 @@ export const getElementFriendlyInfo = (el: HTMLElement): { name: string; subtitl
 
   if (baseEl.tagName === 'A' || baseEl.closest('a')) {
     const a = (baseEl.tagName === 'A' ? baseEl : baseEl.closest('a')) as HTMLElement;
-    const txt = a.innerText.trim();
+    const txt = readTextWithBreaks(a);
     return {
       name: txt ? `Link: "${txt.slice(0, 26)}"` : 'Navigation Link',
       subtitle: a.getAttribute('href') || 'Hyperlink',
@@ -248,10 +330,10 @@ export const getElementFriendlyInfo = (el: HTMLElement): { name: string; subtitl
     }
   }
 
-  const section = baseEl.closest('section');
+  const section = baseEl.closest('section, footer, header');
   return {
     name: baseEl.id ? `#${baseEl.id}` : `${baseEl.tagName.toUpperCase()} Component Box`,
-    subtitle: (section?.id ? `${section.id} • ` : '') + (baseEl.innerText.trim().slice(0, 32) || 'Container / Card'),
+    subtitle: (section?.id ? `${section.id} - ` : '') + (readTextWithBreaks(baseEl).slice(0, 32) || 'Container / Card'),
     targetEl: baseEl
   };
 };
@@ -287,6 +369,8 @@ const clearElementInlineOverrides = (el: HTMLElement) => {
   el.style.removeProperty('background-size');
   el.style.removeProperty('background-position');
   el.style.removeProperty('color');
+  delete el.dataset.veManagedBg;
+  delete el.dataset.veManagedColor;
   el.classList.remove('visual-override-skeleton', 'visual-override-ready');
 };
 
@@ -317,10 +401,10 @@ export const applyVisualOverrides = (
           }
         }
       } else {
-        const elements = document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, a, button, li');
+        const elements = document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, strong, a, button, li');
         for (const el of Array.from(elements)) {
           const htmlEl = el as HTMLElement;
-          if (htmlEl.textContent?.trim() === item.originalValue.trim()) {
+          if (readTextWithBreaks(htmlEl) === item.originalValue.trim()) {
             targetEl = htmlEl;
             break;
           }
@@ -341,7 +425,7 @@ export const applyVisualOverrides = (
     if (item.type === 'image' && item.value) {
       const img = targetEl as HTMLImageElement;
       if (img.src !== item.value) img.src = item.value;
-    } else if (item.value) {
+    } else if (item.type === 'text' && typeof item.value === 'string') {
       writeTextLeaf(targetEl, item.value);
     }
 
@@ -349,19 +433,26 @@ export const applyVisualOverrides = (
     const bgImgVal = item.backgroundImage || (typeof item.backgroundColor === 'string' && item.backgroundColor.startsWith('url(') ? item.backgroundColor : '');
     if (bgImgVal) {
       const formatted = bgImgVal.startsWith('url(') ? bgImgVal : `url(${bgImgVal})`;
-      if (targetEl.style.backgroundImage !== formatted) {
-        targetEl.style.backgroundImage = formatted;
-        targetEl.style.backgroundSize = 'cover';
-        targetEl.style.backgroundPosition = 'center';
-      }
+      targetEl.style.setProperty('background-image', formatted, 'important');
+      targetEl.style.setProperty('background-size', 'cover');
+      targetEl.style.setProperty('background-position', 'center');
+      targetEl.dataset.veManagedBg = '1';
     } else if (item.backgroundColor && !String(item.backgroundColor).startsWith('url(')) {
-      if (targetEl.style.backgroundColor !== item.backgroundColor) {
-        targetEl.style.backgroundColor = item.backgroundColor;
-      }
+      targetEl.style.setProperty('background-image', 'none', 'important');
+      targetEl.style.setProperty('background-color', item.backgroundColor, 'important');
+      targetEl.dataset.veManagedBg = '1';
+    } else if (targetEl.dataset.veManagedBg === '1') {
+      targetEl.style.removeProperty('background-color');
+      targetEl.style.removeProperty('background-image');
+      delete targetEl.dataset.veManagedBg;
     }
 
-    if (item.textColor && targetEl.style.color !== item.textColor) {
-      targetEl.style.color = item.textColor;
+    if (item.textColor) {
+      targetEl.style.setProperty('color', item.textColor, 'important');
+      targetEl.dataset.veManagedColor = '1';
+    } else if (targetEl.dataset.veManagedColor === '1') {
+      targetEl.style.removeProperty('color');
+      delete targetEl.dataset.veManagedColor;
     }
 
     if (item.linkUrl) {
@@ -390,14 +481,18 @@ interface ClickedTargetState {
   friendlySubtitle: string;
   originalValue: string;
   newValue: string;
+  valueChanged: boolean;
   originalBgColor: string;
   newBgColor: string;
   bgColorChanged: boolean;
+  bgColorCleared: boolean;
   originalBgImage: string;
   newBgImage: string;
+  bgImageCleared: boolean;
   originalTextColor: string;
   newTextColor: string;
   textColorChanged: boolean;
+  textColorCleared: boolean;
   originalLink: string;
   newLink: string;
   elementRef: HTMLElement | null;
@@ -467,7 +562,7 @@ export const LiveVisualEditor: React.FC = () => {
     const ownBg = getOwnBgColor(effectiveEl);
     const previewBg = ownBg || getEffectiveBgColor(effectiveEl);
     const currentTextColor = getEffectiveTextColor(effectiveEl);
-    const currentBgImg = effectiveEl.style.backgroundImage || '';
+    const currentBgImg = effectiveEl.style.backgroundImage === 'none' ? '' : (effectiveEl.style.backgroundImage || '');
 
     const linkEl = effectiveEl.tagName === 'A'
       ? (effectiveEl as HTMLAnchorElement)
@@ -482,14 +577,18 @@ export const LiveVisualEditor: React.FC = () => {
         friendlySubtitle: friendlyInfo.subtitle,
         originalValue: img.src,
         newValue: img.src,
+        valueChanged: false,
         originalBgColor: ownBg,
         newBgColor: previewBg,
         bgColorChanged: false,
+        bgColorCleared: false,
         originalBgImage: currentBgImg,
         newBgImage: currentBgImg,
+        bgImageCleared: false,
         originalTextColor: currentTextColor,
         newTextColor: currentTextColor,
         textColorChanged: false,
+        textColorCleared: false,
         originalLink: currentLink,
         newLink: currentLink,
         elementRef: img,
@@ -501,7 +600,7 @@ export const LiveVisualEditor: React.FC = () => {
 
     const leaf = findEditableTextLeaf(effectiveEl);
     const textContent = leaf ? readTextLeaf(leaf) : '';
-    const isText = Boolean(leaf && textContent.length > 0 && textContent.length < 600);
+    const isText = Boolean(leaf && textContent.length < 8000);
 
     setClickedTarget({
       type: isText ? 'text' : 'element',
@@ -509,14 +608,18 @@ export const LiveVisualEditor: React.FC = () => {
       friendlySubtitle: friendlyInfo.subtitle,
       originalValue: isText ? textContent : '',
       newValue: isText ? textContent : '',
+      valueChanged: false,
       originalBgColor: ownBg,
       newBgColor: previewBg,
       bgColorChanged: false,
+      bgColorCleared: false,
       originalBgImage: currentBgImg,
       newBgImage: currentBgImg,
+      bgImageCleared: false,
       originalTextColor: currentTextColor,
       newTextColor: currentTextColor,
       textColorChanged: false,
+      textColorCleared: false,
       originalLink: currentLink,
       newLink: currentLink,
       elementRef: effectiveEl,
@@ -570,73 +673,98 @@ export const LiveVisualEditor: React.FC = () => {
   }, [isAdminAuthenticated, isEditorActive]);
 
   const updateBgColor = (color: string) => {
-    if (!clickedTarget || !clickedTarget.elementRef) return;
-    try {
-      clickedTarget.elementRef.style.backgroundColor = color;
-    } catch {}
-    setClickedTarget({ ...clickedTarget, newBgColor: color, bgColorChanged: true });
+    setClickedTarget(prev => {
+      if (!prev || !prev.elementRef) return prev;
+      try {
+        if (!prev.newBgImage) {
+          prev.elementRef.style.setProperty('background-image', 'none', 'important');
+        }
+        prev.elementRef.style.setProperty('background-color', color, 'important');
+      } catch {}
+      return { ...prev, newBgColor: color, bgColorChanged: true, bgColorCleared: false };
+    });
   };
 
   const updateBgImage = (urlOrEmpty: string) => {
-    if (!clickedTarget || !clickedTarget.elementRef) return;
     const formatted = urlOrEmpty ? (urlOrEmpty.startsWith('url(') ? urlOrEmpty : `url(${urlOrEmpty})`) : '';
-    try {
-      if (formatted) {
-        clickedTarget.elementRef.style.backgroundImage = formatted;
-        clickedTarget.elementRef.style.backgroundSize = 'cover';
-        clickedTarget.elementRef.style.backgroundPosition = 'center';
-      } else {
-        clickedTarget.elementRef.style.removeProperty('background-image');
-      }
-    } catch {}
-    setClickedTarget({ ...clickedTarget, newBgImage: formatted });
+    setClickedTarget(prev => {
+      if (!prev || !prev.elementRef) return prev;
+      try {
+        if (formatted) {
+          prev.elementRef.style.setProperty('background-image', formatted, 'important');
+          prev.elementRef.style.setProperty('background-size', 'cover');
+          prev.elementRef.style.setProperty('background-position', 'center');
+        } else {
+          prev.elementRef.style.removeProperty('background-image');
+        }
+      } catch {}
+      return { ...prev, newBgImage: formatted, bgImageCleared: !formatted };
+    });
   };
 
   const updateTextColor = (color: string) => {
-    if (!clickedTarget || !clickedTarget.elementRef) return;
-    try {
-      clickedTarget.elementRef.style.color = color;
-    } catch {}
-    setClickedTarget({ ...clickedTarget, newTextColor: color, textColorChanged: true });
+    setClickedTarget(prev => {
+      if (!prev || !prev.elementRef) return prev;
+      try {
+        prev.elementRef.style.setProperty('color', color, 'important');
+      } catch {}
+      return { ...prev, newTextColor: color, textColorChanged: true, textColorCleared: false };
+    });
   };
 
   const updateContentValue = (val: string) => {
-    if (!clickedTarget || !clickedTarget.elementRef) return;
-    try {
-      if (clickedTarget.type === 'image') {
-        (clickedTarget.elementRef as HTMLImageElement).src = val;
-      } else if (clickedTarget.type === 'text') {
-        writeTextLeaf(clickedTarget.textLeafRef || clickedTarget.elementRef, val);
-      }
-    } catch {}
-    setClickedTarget({ ...clickedTarget, newValue: val });
+    setClickedTarget(prev => {
+      if (!prev || !prev.elementRef) return prev;
+      try {
+        if (prev.type === 'image') {
+          (prev.elementRef as HTMLImageElement).src = val;
+        } else if (prev.type === 'text') {
+          writeTextLeaf(prev.textLeafRef || prev.elementRef, val);
+        }
+      } catch {}
+      return { ...prev, newValue: val, valueChanged: true };
+    });
   };
 
   const updateLinkValue = (url: string) => {
-    if (!clickedTarget || !clickedTarget.elementRef) return;
-    try {
-      const linkEl = clickedTarget.elementRef.tagName === 'A'
-        ? (clickedTarget.elementRef as HTMLAnchorElement)
-        : (clickedTarget.elementRef.closest('a') as HTMLAnchorElement | null);
-      if (linkEl) linkEl.setAttribute('href', url);
-    } catch {}
-    setClickedTarget({ ...clickedTarget, newLink: url });
+    setClickedTarget(prev => {
+      if (!prev || !prev.elementRef) return prev;
+      try {
+        const linkEl = prev.elementRef.tagName === 'A'
+          ? (prev.elementRef as HTMLAnchorElement)
+          : (prev.elementRef.closest('a') as HTMLAnchorElement | null);
+        if (linkEl) linkEl.setAttribute('href', url);
+      } catch {}
+      return { ...prev, newLink: url };
+    });
   };
 
   const handleCancelEdit = () => {
     if (clickedTarget && clickedTarget.elementRef) {
       try {
-        if (clickedTarget.originalBgColor) clickedTarget.elementRef.style.backgroundColor = clickedTarget.originalBgColor;
-        else clickedTarget.elementRef.style.removeProperty('background-color');
+        if (clickedTarget.originalBgColor) {
+          clickedTarget.elementRef.style.setProperty('background-color', clickedTarget.originalBgColor, 'important');
+        } else {
+          clickedTarget.elementRef.style.removeProperty('background-color');
+        }
 
-        if (clickedTarget.originalBgImage) clickedTarget.elementRef.style.backgroundImage = clickedTarget.originalBgImage;
-        else clickedTarget.elementRef.style.removeProperty('background-image');
+        if (clickedTarget.originalBgImage) {
+          clickedTarget.elementRef.style.setProperty('background-image', clickedTarget.originalBgImage, 'important');
+        } else {
+          clickedTarget.elementRef.style.removeProperty('background-image');
+        }
 
-        if (clickedTarget.textColorChanged) clickedTarget.elementRef.style.color = clickedTarget.originalTextColor;
+        if (clickedTarget.textColorChanged || clickedTarget.textColorCleared) {
+          if (clickedTarget.originalTextColor) {
+            clickedTarget.elementRef.style.setProperty('color', clickedTarget.originalTextColor, 'important');
+          } else {
+            clickedTarget.elementRef.style.removeProperty('color');
+          }
+        }
 
         if (clickedTarget.type === 'image') {
           (clickedTarget.elementRef as HTMLImageElement).src = clickedTarget.originalValue;
-        } else if (clickedTarget.type === 'text') {
+        } else if (clickedTarget.type === 'text' && clickedTarget.valueChanged) {
           writeTextLeaf(clickedTarget.textLeafRef || clickedTarget.elementRef, clickedTarget.originalValue);
         }
 
@@ -647,6 +775,7 @@ export const LiveVisualEditor: React.FC = () => {
       } catch {}
     }
     setClickedTarget(null);
+    setTimeout(() => applyVisualOverrides(websiteSettings?.visualOverrides || {}), 0);
   };
 
   // Step up to parent card / section when editing container layout/background
@@ -674,12 +803,31 @@ export const LiveVisualEditor: React.FC = () => {
     setHasUnsavedChanges(true);
   };
 
+  const syncVisualSnapshotToDom = (nextOverrides: Record<string, any>) => {
+    const currentOverrides = websiteSettings.visualOverrides || {};
+    Object.entries(currentOverrides).forEach(([k, item]: [string, any]) => {
+      if (!nextOverrides[k] && item?.selector) {
+        try {
+          const domEl = document.querySelector(item.selector) as HTMLElement | null;
+          if (domEl) {
+            clearElementInlineOverrides(domEl);
+            if (item.originalValue) {
+              if (item.type === 'image') (domEl as HTMLImageElement).src = item.originalValue;
+              else if (item.type === 'text') writeTextLeaf(domEl, item.originalValue);
+            }
+          }
+        } catch {}
+      }
+    });
+    applyVisualOverrides(nextOverrides);
+  };
+
   const handleUndo = async () => {
     if (historyPointer > 0) {
       const prevPointer = historyPointer - 1;
       const targetSnapshot = historyStack[prevPointer];
       await updateWebsiteSettings(targetSnapshot.websiteSettings);
-      applyVisualOverrides(targetSnapshot.websiteSettings?.visualOverrides || {});
+      syncVisualSnapshotToDom(targetSnapshot.websiteSettings?.visualOverrides || {});
       setHistoryPointer(prevPointer);
       showToast(`Time Machine: Reverted to "${targetSnapshot.actionDescription}"`, 'info');
     }
@@ -690,10 +838,25 @@ export const LiveVisualEditor: React.FC = () => {
       const nextPointer = historyPointer + 1;
       const targetSnapshot = historyStack[nextPointer];
       await updateWebsiteSettings(targetSnapshot.websiteSettings);
-      applyVisualOverrides(targetSnapshot.websiteSettings?.visualOverrides || {});
+      syncVisualSnapshotToDom(targetSnapshot.websiteSettings?.visualOverrides || {});
       setHistoryPointer(nextPointer);
       showToast(`Time Machine: Restored "${targetSnapshot.actionDescription}"`, 'info');
     }
+  };
+
+  const resolveTargetOverrideEl = (t: ClickedTargetState): HTMLElement => {
+    const el = t.elementRef!;
+    const hasContainerStyleEdit =
+      t.bgColorChanged ||
+      t.bgColorCleared ||
+      Boolean(t.newBgImage) ||
+      t.bgImageCleared ||
+      t.textColorChanged ||
+      t.textColorCleared;
+    if (t.type === 'text' && t.textLeafRef && t.textLeafRef !== el && !hasContainerStyleEdit) {
+      return t.textLeafRef;
+    }
+    return el;
   };
 
   // Save Point & Click Edit permanently to MongoDB + LocalStorage + DOM
@@ -701,22 +864,43 @@ export const LiveVisualEditor: React.FC = () => {
     if (!clickedTarget || !clickedTarget.elementRef) return;
 
     const targetEl = clickedTarget.elementRef;
-    const targetOverrideEl = (clickedTarget.type === 'text' && clickedTarget.textLeafRef && clickedTarget.textLeafRef !== targetEl && !clickedTarget.bgColorChanged && !clickedTarget.newBgImage && !clickedTarget.textColorChanged)
-      ? clickedTarget.textLeafRef
-      : targetEl;
+    const targetOverrideEl = resolveTargetOverrideEl(clickedTarget);
 
     const rawSelector = getDomPath(targetOverrideEl);
     const safeKey = rawSelector.replace(/\./g, '_');
     const existing = (websiteSettings.visualOverrides || {})[safeKey] || (websiteSettings.visualOverrides || {})[rawSelector] || {};
 
+    const resolvedValue =
+      clickedTarget.type === 'text' || clickedTarget.type === 'image'
+        ? (clickedTarget.valueChanged ? clickedTarget.newValue : existing.value)
+        : undefined;
+
     const newOverride: VisualOverrideItem = {
       selector: rawSelector,
       type: clickedTarget.type,
-      originalValue: existing.originalValue || clickedTarget.originalValue,
-      ...(clickedTarget.newValue ? { value: clickedTarget.newValue } : {}),
-      ...(clickedTarget.bgColorChanged ? { backgroundColor: clickedTarget.newBgColor } : existing.backgroundColor && !String(existing.backgroundColor).startsWith('url(') ? { backgroundColor: existing.backgroundColor } : {}),
-      ...(clickedTarget.newBgImage ? { backgroundImage: clickedTarget.newBgImage } : {}),
-      ...(clickedTarget.textColorChanged ? { textColor: clickedTarget.newTextColor } : existing.textColor ? { textColor: existing.textColor } : {}),
+      originalValue: existing.originalValue ?? clickedTarget.originalValue,
+      ...(resolvedValue !== undefined ? { value: resolvedValue } : {}),
+      ...(clickedTarget.bgColorCleared
+        ? {}
+        : clickedTarget.bgColorChanged
+          ? { backgroundColor: clickedTarget.newBgColor }
+          : existing.backgroundColor && !String(existing.backgroundColor).startsWith('url(')
+            ? { backgroundColor: existing.backgroundColor }
+            : {}),
+      ...(clickedTarget.bgImageCleared
+        ? {}
+        : clickedTarget.newBgImage
+          ? { backgroundImage: clickedTarget.newBgImage }
+          : existing.backgroundImage
+            ? { backgroundImage: existing.backgroundImage }
+            : {}),
+      ...(clickedTarget.textColorCleared
+        ? {}
+        : clickedTarget.textColorChanged
+          ? { textColor: clickedTarget.newTextColor }
+          : existing.textColor
+            ? { textColor: existing.textColor }
+            : {}),
       ...(clickedTarget.newLink ? { linkUrl: clickedTarget.newLink } : existing.linkUrl ? { linkUrl: existing.linkUrl } : {})
     };
 
@@ -726,6 +910,12 @@ export const LiveVisualEditor: React.FC = () => {
     if (safeKey !== rawSelector && nextOverrides[rawSelector]) {
       delete nextOverrides[rawSelector];
     }
+    // Remove colliding leaf/parent text override so the two never fight on reload
+    if (clickedTarget.textLeafRef && clickedTarget.textLeafRef !== targetEl && targetOverrideEl === targetEl && clickedTarget.valueChanged) {
+      const leafRaw = getDomPath(clickedTarget.textLeafRef);
+      delete nextOverrides[leafRaw];
+      delete nextOverrides[leafRaw.replace(/\./g, '_')];
+    }
     nextOverrides[safeKey] = newOverride;
 
     const { _id, __v, ...cleanBaseSettings } = websiteSettings as any;
@@ -734,23 +924,26 @@ export const LiveVisualEditor: React.FC = () => {
       visualOverrides: nextOverrides
     };
 
-    if (clickedTarget.type === 'text' && clickedTarget.newValue) {
+    if (clickedTarget.type === 'text' && clickedTarget.valueChanged) {
       const val = clickedTarget.newValue.trim();
       const orig = clickedTarget.originalValue.trim();
+      const baseOrig = (existing.originalValue || '').trim();
+      const matchesField = (f?: string) => Boolean(f && (orig === f.trim() || (baseOrig && baseOrig === f.trim())));
       const isDirector = targetEl.closest('#hero-leadership-box') ||
                          targetEl.closest('#about-section') ||
-                         orig === websiteSettings.directorName?.trim();
+                         matchesField(websiteSettings.directorName);
 
-      if (isDirector && (orig.toLowerCase().includes('aman') || orig === websiteSettings.directorName?.trim())) {
+      if (isDirector && (orig.toLowerCase().includes('aman') || matchesField(websiteSettings.directorName))) {
         updatedSettings.directorName = val;
       }
-      if (orig === websiteSettings.instituteName?.trim()) updatedSettings.instituteName = val;
-      if (orig === websiteSettings.contactPhone?.trim()) updatedSettings.contactPhone = val;
-      if (orig === websiteSettings.contactEmail?.trim()) updatedSettings.contactEmail = val;
-      if (orig === websiteSettings.contactAddress?.trim()) updatedSettings.contactAddress = val;
-      if (orig === websiteSettings.emergencyAlertText?.trim()) updatedSettings.emergencyAlertText = val;
-      if (orig === websiteSettings.heroBadgeText?.trim()) updatedSettings.heroBadgeText = val;
-      if (orig === websiteSettings.instituteTagline?.trim()) updatedSettings.instituteTagline = val;
+      if (matchesField(websiteSettings.instituteName)) updatedSettings.instituteName = val;
+      if (matchesField(websiteSettings.contactPhone)) updatedSettings.contactPhone = val;
+      if (matchesField(websiteSettings.contactEmail)) updatedSettings.contactEmail = val;
+      if (matchesField(websiteSettings.contactAddress)) updatedSettings.contactAddress = val;
+      if (matchesField(websiteSettings.officeHours)) updatedSettings.officeHours = val;
+      if (matchesField(websiteSettings.emergencyAlertText)) updatedSettings.emergencyAlertText = val;
+      if (matchesField(websiteSettings.heroBadgeText)) updatedSettings.heroBadgeText = val;
+      if (matchesField(websiteSettings.instituteTagline)) updatedSettings.instituteTagline = val;
     } else if (clickedTarget.type === 'image') {
       const alt = (targetEl.getAttribute('alt') || '').toLowerCase();
       const isDirector = targetEl.closest('#hero-leadership-box') || targetEl.closest('#about-section') || alt.includes('director') || alt.includes('founder');
@@ -794,7 +987,7 @@ export const LiveVisualEditor: React.FC = () => {
 
     const { _id, __v, ...cleanBase } = websiteSettings as any;
     const ok = await updateWebsiteSettings({ ...cleanBase, visualOverrides: nextOverrides });
-    if (ok && clickedTarget && getDomPath(clickedTarget.elementRef!) === selector) {
+    if (ok && clickedTarget && getDomPath(resolveTargetOverrideEl(clickedTarget)) === selector) {
       setClickedTarget(null);
     }
   };
@@ -862,11 +1055,7 @@ export const LiveVisualEditor: React.FC = () => {
   ];
 
   const currentClickedSelector = clickedTarget?.elementRef
-    ? getDomPath(
-        clickedTarget.type === 'text' && clickedTarget.textLeafRef && clickedTarget.textLeafRef !== clickedTarget.elementRef && !clickedTarget.bgColorChanged && !clickedTarget.newBgImage && !clickedTarget.textColorChanged
-          ? clickedTarget.textLeafRef
-          : clickedTarget.elementRef
-      )
+    ? getDomPath(resolveTargetOverrideEl(clickedTarget))
     : '';
   const currentClickedKey = currentClickedSelector ? currentClickedSelector.replace(/\./g, '_') : '';
   const hasExistingOverride = Boolean(currentClickedKey && (websiteSettings.visualOverrides || {})[currentClickedKey]);
@@ -1098,18 +1287,53 @@ export const LiveVisualEditor: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-3">
-                {clickedTarget.type === 'text' && (
+                {clickedTarget.type === 'text' ? (
                   <div>
                     <label className="text-[11px] font-bold text-slate-400 block mb-1">Edit Text Content</label>
                     <textarea
                       id="visual-editor-text-input"
-                      rows={3}
+                      rows={4}
                       value={clickedTarget.newValue}
                       onChange={e => updateContentValue(e.target.value)}
                       className="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
                     />
                   </div>
-                )}
+                ) : (() => {
+                  const box = clickedTarget.elementRef;
+                  if (!box) return null;
+                  const innerTargets = Array.from(box.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, strong, a, button, img'))
+                    .filter((node): node is HTMLElement => {
+                      const el = node as HTMLElement;
+                      if (el.tagName === 'IMG') return true;
+                      return (el.children.length === 0 || isBrOnlyChildren(el)) && readTextWithBreaks(el).length > 0;
+                    })
+                    .slice(0, 6);
+                  if (innerTargets.length === 0) return null;
+                  return (
+                    <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
+                      <span className="text-[11px] font-bold text-amber-300 block">
+                        Box selected - click any item inside to edit its text/photo:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {innerTargets.map((child, idx) => {
+                          const label = child.tagName === 'IMG'
+                            ? `Photo: ${(child.getAttribute('alt') || 'Image').slice(0, 20)}`
+                            : `${child.tagName}: "${readTextWithBreaks(child).slice(0, 26)}"`;
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => openEditorForElement(child)}
+                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-[#0066FF] text-slate-200 hover:text-white text-[11px] font-bold border border-slate-700 transition-colors cursor-pointer truncate max-w-[210px]"
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -1134,7 +1358,7 @@ export const LiveVisualEditor: React.FC = () => {
                     <Upload className="w-4 h-4" />
                     <span>Background Photo</span>
                   </div>
-                  {clickedTarget.newBgImage && (
+                  {(clickedTarget.newBgImage || (currentClickedKey && (websiteSettings.visualOverrides || {})[currentClickedKey]?.backgroundImage)) && (
                     <button
                       type="button"
                       onClick={() => updateBgImage('')}
@@ -1180,12 +1404,19 @@ export const LiveVisualEditor: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-[11px] font-bold text-slate-300">Background Color</label>
-                  {clickedTarget.bgColorChanged && (
+                  {(clickedTarget.bgColorChanged || Boolean(currentClickedKey && (websiteSettings.visualOverrides || {})[currentClickedKey]?.backgroundColor) || Boolean(clickedTarget.originalBgColor)) && (
                     <button
+                      id="btn-clear-visual-bg"
                       type="button"
                       onClick={() => {
-                        if (clickedTarget.elementRef) clickedTarget.elementRef.style.removeProperty('background-color');
-                        setClickedTarget({ ...clickedTarget, newBgColor: clickedTarget.originalBgColor || '#ffffff', bgColorChanged: false });
+                        setClickedTarget(prev => {
+                          if (!prev) return prev;
+                          if (prev.elementRef) {
+                            prev.elementRef.style.removeProperty('background-color');
+                            prev.elementRef.style.removeProperty('background-image');
+                          }
+                          return { ...prev, newBgColor: '', bgColorChanged: false, bgColorCleared: true };
+                        });
                       }}
                       className="text-[10px] font-bold text-slate-400 hover:text-white cursor-pointer"
                     >
@@ -1227,12 +1458,16 @@ export const LiveVisualEditor: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-[11px] font-bold text-slate-300">Text / Font Color</label>
-                  {clickedTarget.textColorChanged && (
+                  {(clickedTarget.textColorChanged || Boolean(currentClickedKey && (websiteSettings.visualOverrides || {})[currentClickedKey]?.textColor)) && (
                     <button
+                      id="btn-clear-visual-text-color"
                       type="button"
                       onClick={() => {
-                        if (clickedTarget.elementRef) clickedTarget.elementRef.style.removeProperty('color');
-                        setClickedTarget({ ...clickedTarget, newTextColor: clickedTarget.originalTextColor, textColorChanged: false });
+                        setClickedTarget(prev => {
+                          if (!prev) return prev;
+                          if (prev.elementRef) prev.elementRef.style.removeProperty('color');
+                          return { ...prev, newTextColor: '#0f172a', textColorChanged: false, textColorCleared: true };
+                        });
                       }}
                       className="text-[10px] font-bold text-slate-400 hover:text-white cursor-pointer"
                     >
@@ -1287,8 +1522,8 @@ export const LiveVisualEditor: React.FC = () => {
                   {clickedTarget.type === 'image' ? (
                     <img src={clickedTarget.newValue} alt="Preview" className="w-16 h-16 rounded-lg object-cover border border-amber-400" />
                   ) : (
-                    <span className="font-extrabold text-sm">
-                      {clickedTarget.type === 'text' ? (clickedTarget.newValue || clickedTarget.originalValue) : clickedTarget.friendlyName}
+                    <span className="font-extrabold text-sm whitespace-pre-line">
+                      {clickedTarget.type === 'text' ? (clickedTarget.valueChanged ? clickedTarget.newValue : (clickedTarget.newValue || clickedTarget.originalValue)) : clickedTarget.friendlyName}
                     </span>
                   )}
                 </div>

@@ -698,6 +698,7 @@ const DEFAULT_ATLAS_URI = 'mongodb+srv://rebelrebel766_db_user:TeJziU1lXTZS3nru@
 // Cached Mongoose connection promise for serverless functions (Vercel)
 let cachedPromise = null;
 export let lastMongoError = null;
+let lastMongoFailAt = 0;
 
 // Connect to Online MongoDB Atlas with cached connection for Serverless
 export const connectOnlineMongoDB = async (forceReconnect = false) => {
@@ -707,11 +708,14 @@ export const connectOnlineMongoDB = async (forceReconnect = false) => {
 
   if (forceReconnect) {
     cachedPromise = null;
+    lastMongoFailAt = 0;
     if (mongoose.connection.readyState !== 0) {
       try {
         await mongoose.disconnect();
       } catch {}
     }
+  } else if (lastMongoFailAt && Date.now() - lastMongoFailAt < (process.env.VERCEL ? 4000 : 20000)) {
+    return false;
   }
 
   const mongoUri = process.env.MONGODB_URI || DEFAULT_ATLAS_URI;
@@ -729,10 +733,19 @@ export const connectOnlineMongoDB = async (forceReconnect = false) => {
 
     const connectWithRetry = async () => {
       try {
-        return await mongoose.connect(mongoUri, opts);
+        const res = await mongoose.connect(mongoUri, opts);
+        lastMongoFailAt = 0;
+        return res;
       } catch (firstErr) {
         await new Promise(r => setTimeout(r, 400));
-        return await mongoose.connect(mongoUri, opts);
+        try {
+          const retryRes = await mongoose.connect(mongoUri, opts);
+          lastMongoFailAt = 0;
+          return retryRes;
+        } catch (retryErr) {
+          lastMongoFailAt = Date.now();
+          throw retryErr;
+        }
       }
     };
 

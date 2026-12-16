@@ -15,7 +15,7 @@ export const Footer: React.FC = () => {
   const ig = socialLinks.find(s => s.platform === 'instagram')?.url || 'https://instagram.com';
 
   return (
-    <footer className="bg-white border-t border-slate-200/90 pt-16 pb-32 sm:pb-16 px-4 sm:px-6 lg:px-8 text-slate-600 relative">
+    <footer id="footer-section" className="bg-white border-t border-slate-200/90 pt-16 pb-32 sm:pb-16 px-4 sm:px-6 lg:px-8 text-slate-600 relative">
       <div className="max-w-7xl mx-auto space-y-12">
         
         {/* Main Footer Row */}

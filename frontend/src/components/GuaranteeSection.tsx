@@ -25,7 +25,7 @@ export const GuaranteeSection: React.FC = () => {
   ];
 
   return (
-    <section className="relative overflow-hidden pt-12 pb-24 bg-white">
+    <section id="guarantee-section" className="relative overflow-hidden pt-12 pb-24 bg-white">
       
       {/* Warm Honey Yellow Banner with Rainbow-Curved Floating Avatars */}
       <div className="w-full bg-[#fdb813] pt-14 pb-32 sm:pb-44 relative px-4 text-center overflow-hidden">

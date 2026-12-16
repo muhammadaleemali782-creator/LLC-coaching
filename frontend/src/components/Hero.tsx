@@ -55,7 +55,7 @@ export const Hero: React.FC = () => {
   const directorName = websiteSettings?.directorName || 'Aman Singh Gautam';
 
   return (
-    <section className="bg-slate-100/70 border-b border-slate-200/90 pb-8 sm:pb-12 pt-3 sm:pt-4 px-2 sm:px-4 lg:px-6">
+    <section id="hero-section" className="bg-slate-100/70 border-b border-slate-200/90 pb-8 sm:pb-12 pt-3 sm:pt-4 px-2 sm:px-4 lg:px-6">
       <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
         <h1 className="sr-only">
           LCC Coaching Varanasi | Learning Coaching Center (LLC) Banaras | Top 10 Institute by Director Aman Singh Gautam (Aman Arora)
