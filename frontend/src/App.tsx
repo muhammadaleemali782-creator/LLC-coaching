@@ -179,6 +179,25 @@ const MainContent: React.FC = () => {
     let isApplying = false;
     let observer: MutationObserver | null = null;
 
+    const isVisualEditorNode = (n: Node | null): boolean => {
+      let cur: Node | null = n;
+      while (cur && cur !== rootEl) {
+        if (cur instanceof HTMLElement) {
+          const id = cur.id;
+          if (
+            id === 'visual-editor-dock' ||
+            id === 'visual-editor-hover-badge' ||
+            id === 'visual-editor-modal' ||
+            id === 'toast-container'
+          ) {
+            return true;
+          }
+        }
+        cur = cur.parentNode;
+      }
+      return false;
+    };
+
     const runApply = () => {
       if (isApplying || document.getElementById('visual-editor-modal')) return;
       isApplying = true;
@@ -192,8 +211,9 @@ const MainContent: React.FC = () => {
 
     const rootEl = document.getElementById('root');
     observer = rootEl
-      ? new MutationObserver(() => {
+      ? new MutationObserver((mutations) => {
           if (isApplying || document.getElementById('visual-editor-modal')) return;
+          if (mutations.every(m => isVisualEditorNode(m.target))) return;
           if (rafId) cancelAnimationFrame(rafId);
           rafId = requestAnimationFrame(runApply);
         })
@@ -204,7 +224,7 @@ const MainContent: React.FC = () => {
     const lateTimer = setTimeout(runApply, 250);
 
     if (rootEl && observer) {
-      observer.observe(rootEl, { childList: true, subtree: true, characterData: true });
+      observer.observe(rootEl, { childList: true, subtree: true });
     }
 
     return () => {

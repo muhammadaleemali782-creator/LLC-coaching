@@ -374,16 +374,49 @@ const clearElementInlineOverrides = (el: HTMLElement) => {
   el.classList.remove('visual-override-skeleton', 'visual-override-ready');
 };
 
+const readFastFallbackText = (el: HTMLElement): string => {
+  if (el.children.length === 0) return (el.textContent || '').trim();
+  if (el.querySelector('br')) return readTextWithBreaks(el);
+  return (el.textContent || '').trim();
+};
+
 export const applyVisualOverrides = (
   overrides?: Record<string, VisualOverrideItem | any>,
   options?: { hydrating?: boolean }
 ) => {
   if (!overrides || typeof overrides !== 'object') return;
   const hydrating = Boolean(options?.hydrating);
+  const items = Object.values(overrides).filter(Boolean) as any[];
+  if (items.length === 0) return;
 
-  Object.values(overrides).forEach((item: any) => {
-    if (!item) return;
+  let textFallbackMap: Map<string, HTMLElement> | null = null;
+  let imgFallbackMap: Map<string, HTMLImageElement> | null = null;
 
+  const findByFallback = (item: any): HTMLElement | null => {
+    if (!item.originalValue) return null;
+    if (item.type === 'image') {
+      if (!imgFallbackMap) {
+        imgFallbackMap = new Map();
+        document.querySelectorAll('img').forEach(img => {
+          if (img.src && !imgFallbackMap!.has(img.src)) imgFallbackMap!.set(img.src, img);
+          const attr = img.getAttribute('src');
+          if (attr && !imgFallbackMap!.has(attr)) imgFallbackMap!.set(attr, img);
+        });
+      }
+      return imgFallbackMap.get(item.originalValue) || null;
+    }
+    if (!textFallbackMap) {
+      textFallbackMap = new Map();
+      document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, strong, a, button, li').forEach(el => {
+        const htmlEl = el as HTMLElement;
+        const txt = readFastFallbackText(htmlEl);
+        if (txt && !textFallbackMap!.has(txt)) textFallbackMap!.set(txt, htmlEl);
+      });
+    }
+    return textFallbackMap.get(item.originalValue.trim()) || null;
+  };
+
+  items.forEach((item: any) => {
     let targetEl: HTMLElement | null = null;
     if (item.selector) {
       try {
@@ -392,31 +425,16 @@ export const applyVisualOverrides = (
     }
 
     if (!targetEl && item.originalValue) {
-      if (item.type === 'image') {
-        const imgs = document.querySelectorAll('img');
-        for (const img of Array.from(imgs)) {
-          if (img.src === item.originalValue || img.getAttribute('src') === item.originalValue) {
-            targetEl = img;
-            break;
-          }
-        }
-      } else {
-        const elements = document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, strong, a, button, li');
-        for (const el of Array.from(elements)) {
-          const htmlEl = el as HTMLElement;
-          if (readTextWithBreaks(htmlEl) === item.originalValue.trim()) {
-            targetEl = htmlEl;
-            break;
-          }
-        }
-      }
+      targetEl = findByFallback(item);
     }
 
     if (!targetEl) return;
 
     if (hydrating) {
-      targetEl.classList.add('visual-override-skeleton');
-      targetEl.classList.remove('visual-override-ready');
+      if (!targetEl.classList.contains('visual-override-skeleton')) {
+        targetEl.classList.add('visual-override-skeleton');
+        targetEl.classList.remove('visual-override-ready');
+      }
     } else if (targetEl.classList.contains('visual-override-skeleton')) {
       targetEl.classList.remove('visual-override-skeleton');
       targetEl.classList.add('visual-override-ready');
@@ -426,7 +444,9 @@ export const applyVisualOverrides = (
       const img = targetEl as HTMLImageElement;
       if (img.src !== item.value) img.src = item.value;
     } else if (item.type === 'text' && typeof item.value === 'string') {
-      writeTextLeaf(targetEl, item.value);
+      if (targetEl.children.length > 0 || targetEl.textContent !== item.value) {
+        writeTextLeaf(targetEl, item.value);
+      }
     }
 
     // Handle both new separate backgroundImage and legacy `url(...)` mistakenly saved in backgroundColor
@@ -510,7 +530,8 @@ export const LiveVisualEditor: React.FC = () => {
   } = useApp();
 
   const [isEditorActive, setIsEditorActive] = useState<boolean>(false);
-  const [hoveredLabel, setHoveredLabel] = useState<string>('');
+  const hoverBadgeRef = React.useRef<HTMLDivElement | null>(null);
+  const hoveredElRef = React.useRef<HTMLElement | null>(null);
   const [isReorderModalOpen, setIsReorderModalOpen] = useState<boolean>(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -628,11 +649,21 @@ export const LiveVisualEditor: React.FC = () => {
     });
   };
 
-  // Global Hover & Point-Click Interceptor covering every component
+  // Global Hover & Point-Click Interceptor covering every component (RAF-throttled, zero React re-renders)
   useEffect(() => {
+    const clearHoverHighlight = () => {
+      if (hoveredElRef.current) {
+        hoveredElRef.current.classList.remove('ve-hover-target');
+        hoveredElRef.current = null;
+      }
+      if (hoverBadgeRef.current) {
+        hoverBadgeRef.current.style.display = 'none';
+      }
+    };
+
     if (!isAdminAuthenticated || !isEditorActive) {
       document.body.classList.remove('visual-editor-mode-active');
-      setHoveredLabel('');
+      clearHoverHighlight();
       return;
     }
 
@@ -641,16 +672,50 @@ export const LiveVisualEditor: React.FC = () => {
     const isEditorUI = (target: HTMLElement) =>
       Boolean(
         target.closest('#visual-editor-dock') ||
+        target.closest('#visual-editor-hover-badge') ||
         target.closest('#visual-editor-modal') ||
         target.closest('#smart-bot-dialog') ||
         target.closest('#btn-floating-smart-bot')
       );
 
+    let rafId = 0;
+    let pendingTarget: HTMLElement | null = null;
+    let lastRawTarget: HTMLElement | null = null;
+
+    const getFastHoverLabel = (target: HTMLElement): string => {
+      const base = target.closest('svg') ? ((target.closest('button, a, div, span, li') as HTMLElement) || target) : target;
+      const tag = base.tagName;
+      if (tag === 'IMG') return 'Photo / Image';
+      if (/^H[1-6]$/.test(tag)) return `${tag} Heading`;
+      if (tag === 'BUTTON' || base.closest('button')) return 'Button';
+      if (tag === 'A' || base.closest('a')) return 'Link / Phone';
+      if (['P', 'SPAN', 'LABEL', 'STRONG', 'SMALL', 'B', 'LI'].includes(tag)) return 'Text / Badge';
+      return base.id ? `#${base.id}` : `${tag} Component Box`;
+    };
+
+    const flushHover = () => {
+      rafId = 0;
+      const target = pendingTarget;
+      if (!target || !document.body.contains(target)) return;
+      if (hoveredElRef.current !== target) {
+        hoveredElRef.current?.classList.remove('ve-hover-target');
+        target.classList.add('ve-hover-target');
+        hoveredElRef.current = target;
+      }
+      if (hoverBadgeRef.current) {
+        hoverBadgeRef.current.textContent = `Click to edit: ${getFastHoverLabel(target)}`;
+        hoverBadgeRef.current.style.display = 'block';
+      }
+    };
+
     const handleMouseOver = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target || isEditorUI(target)) return;
-      const info = getElementFriendlyInfo(target);
-      setHoveredLabel(info.name);
+      if (!target || target === lastRawTarget || isEditorUI(target)) return;
+      lastRawTarget = target;
+      pendingTarget = target;
+      if (!rafId) {
+        rafId = requestAnimationFrame(flushHover);
+      }
     };
 
     const handleGlobalClick = (e: MouseEvent) => {
@@ -659,6 +724,7 @@ export const LiveVisualEditor: React.FC = () => {
 
       e.preventDefault();
       e.stopPropagation();
+      clearHoverHighlight();
       openEditorForElement(target);
     };
 
@@ -666,9 +732,11 @@ export const LiveVisualEditor: React.FC = () => {
     document.addEventListener('click', handleGlobalClick, true);
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       document.removeEventListener('mouseover', handleMouseOver, true);
       document.removeEventListener('click', handleGlobalClick, true);
       document.body.classList.remove('visual-editor-mode-active');
+      clearHoverHighlight();
     };
   }, [isAdminAuthenticated, isEditorActive]);
 
@@ -1063,40 +1131,31 @@ export const LiveVisualEditor: React.FC = () => {
   return (
     <>
       <style>{`
-        .visual-editor-mode-active * {
-          cursor: crosshair !important;
+        .visual-editor-mode-active {
+          cursor: crosshair;
         }
-        .visual-editor-mode-active section *:hover,
-        .visual-editor-mode-active header *:hover,
-        .visual-editor-mode-active footer *:hover,
-        .visual-editor-mode-active [id^="header-"]:hover,
-        .visual-editor-mode-active [id^="hero-"]:hover {
+        .visual-editor-mode-active .ve-hover-target {
           outline: 2px dashed #f59e0b !important;
           outline-offset: 2px !important;
         }
         .visual-editor-mode-active #visual-editor-dock,
-        .visual-editor-mode-active #visual-editor-dock *,
-        .visual-editor-mode-active #visual-editor-modal,
-        .visual-editor-mode-active #visual-editor-modal * {
-          outline: none !important;
-          cursor: auto !important;
+        .visual-editor-mode-active #visual-editor-modal {
+          cursor: auto;
         }
       `}</style>
 
-      {/* Live Target Hover Indicator Pill when Point & Click is ON */}
-      {isEditorActive && !clickedTarget && hoveredLabel && (
-        <div
-          id="visual-editor-hover-badge"
-          className="fixed bottom-32 sm:bottom-20 right-4 z-50 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black shadow-lg pointer-events-none max-w-[260px] truncate border border-amber-300"
-        >
-          Click to edit: {hoveredLabel}
-        </div>
-      )}
+      {/* Live Target Hover Indicator Pill when Point & Click is ON (zero React re-renders) */}
+      <div
+        ref={hoverBadgeRef}
+        id="visual-editor-hover-badge"
+        style={{ display: 'none' }}
+        className="fixed bottom-32 sm:bottom-20 right-4 z-50 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black shadow-lg pointer-events-none max-w-[260px] truncate border border-amber-300"
+      />
 
       {/* Floating Visual Editor Dock */}
       <div
         id="visual-editor-dock"
-        className="fixed bottom-20 sm:bottom-6 right-4 z-50 flex items-center gap-2 bg-slate-950/95 text-white p-2 sm:p-2.5 rounded-full border border-slate-700 shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom-5"
+        className="fixed bottom-20 sm:bottom-6 right-4 z-50 flex items-center gap-2 bg-slate-950 text-white p-2 sm:p-2.5 rounded-full border border-slate-700 shadow-2xl"
       >
         <button
           id="btn-toggle-visual-editor"
@@ -1107,14 +1166,14 @@ export const LiveVisualEditor: React.FC = () => {
             if (!next) setClickedTarget(null);
             showToast(
               next
-                ? 'Point & Click ON — click ANY text, button, card, image or header component to customize!'
+                ? 'Point & Click ON - click any text, button, card, image or header component to customize!'
                 : 'Visual Editor closed cleanly.',
               next ? 'success' : 'info'
             );
           }}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer ${
             isEditorActive
-              ? 'bg-amber-400 text-slate-950 shadow-md ring-2 ring-amber-300 animate-pulse'
+              ? 'bg-amber-400 text-slate-950 shadow-md ring-2 ring-amber-300'
               : 'bg-[#0066FF] text-white hover:bg-blue-600'
           }`}
         >
@@ -1184,7 +1243,7 @@ export const LiveVisualEditor: React.FC = () => {
       {clickedTarget && (
         <div
           id="visual-editor-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
         >
           <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-950 rounded-3xl border border-slate-800 p-6 text-white space-y-4 shadow-2xl">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
