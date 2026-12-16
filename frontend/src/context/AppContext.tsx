@@ -478,7 +478,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('lcc_admin_authenticated') === 'true';
+    if (localStorage.getItem('lcc_admin_authenticated') !== 'true') return false;
+    const tok = localStorage.getItem('lcc_admin_token');
+    if (!tok) {
+      localStorage.removeItem('lcc_admin_authenticated');
+      return false;
+    }
+    try {
+      const part = tok.split('.')[1];
+      if (!part) throw new Error('bad');
+      const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+      const payload = JSON.parse(atob(pad));
+      if (payload?.role !== 'admin' || (payload?.exp && payload.exp * 1000 < Date.now() + 30000)) {
+        localStorage.removeItem('lcc_admin_token');
+        localStorage.removeItem('lcc_admin_authenticated');
+        return false;
+      }
+      return true;
+    } catch {
+      localStorage.removeItem('lcc_admin_token');
+      localStorage.removeItem('lcc_admin_authenticated');
+      return false;
+    }
   });
 
   // Staff & Employee Portal State
@@ -892,6 +914,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const flushPendingSettingsToCloud = async (): Promise<boolean> => {
+    if (localStorage.getItem('lcc_settings_pending_sync') !== '1') return false;
+    try {
+      const rawLocal = localStorage.getItem('lcc_website_settings');
+      const parsedLocal = rawLocal ? JSON.parse(rawLocal) : null;
+      if (!parsedLocal || typeof parsedLocal !== 'object') return false;
+      const { _id, __v, createdAt, updatedAt, ...cleanPending } = parsedLocal;
+      const syncRes = await api.settings.update(cleanPending);
+      if (syncRes?.data) {
+        setWebsiteSettings(syncRes.data);
+        saveItem('lcc_website_settings', syncRes.data);
+      }
+      localStorage.removeItem('lcc_settings_pending_sync');
+      localStorage.setItem('lcc_settings_write_ts', String(Date.now()));
+      window.dispatchEvent(new CustomEvent('lcc-visual-settings-synced'));
+      return true;
+    } catch (syncErr) {
+      console.warn('Pending visual settings flush retry needed:', syncErr);
+      return false;
+    }
+  };
+
   // Unified Single Portal Auth Operations (Seamless Director & Student Detection)
   const loginStudent = async (email: string, pass: string): Promise<boolean> => {
     const cleanEmail = email.trim().toLowerCase();
@@ -903,8 +947,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.setItem('lcc_admin_token', res.token);
         localStorage.setItem('lcc_admin_authenticated', 'true');
         setIsAdminAuthenticated(true);
+        const flushed = await flushPendingSettingsToCloud();
         await refreshAdminAllData();
-        showToast(`Welcome Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}! Opening Director Hub...`, 'success');
+        showToast(
+          flushed
+            ? `Welcome Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}! Pending edits synced to Cloud MongoDB.`
+            : `Welcome Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}! Opening Director Hub...`,
+          'success'
+        );
         navigateTo('admin-panel');
         return true;
       } catch (err: any) {
@@ -919,6 +969,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.setItem('lcc_admin_token', res.token);
         localStorage.setItem('lcc_admin_authenticated', 'true');
         setIsAdminAuthenticated(true);
+        await flushPendingSettingsToCloud();
         showToast(`Welcome Director ${websiteSettings?.directorName || 'Aman Singh Gautam'}! Opening Director Hub...`, 'success');
         navigateTo('admin-panel');
         return true;
@@ -1044,13 +1095,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loginAdmin = async (email: string, pass: string): Promise<boolean> => {
     try {
+      const hadPendingSync = localStorage.getItem('lcc_settings_pending_sync') === '1';
+      const stayOnCurrentPage = activeView !== 'admin-panel' && (hadPendingSync || isAdminAuthModalOpen);
       const res = await api.auth.adminLogin({ email, password: pass });
       localStorage.setItem('lcc_admin_token', res.token);
       localStorage.setItem('lcc_admin_authenticated', 'true');
       setIsAdminAuthenticated(true);
+
+      const pendingFlushed = await flushPendingSettingsToCloud();
+
       await refreshAdminAllData();
-      showToast(res.message || 'Admin authorization successful!', 'success');
-      navigateTo('admin-panel');
+      showToast(
+        pendingFlushed
+          ? 'Admin re-authenticated & your pending edits are saved to Cloud MongoDB!'
+          : (res.message || 'Admin authorization successful!'),
+        'success'
+      );
+      if (!stayOnCurrentPage) {
+        navigateTo('admin-panel');
+      }
       return true;
     } catch (err: any) {
       showToast(err.message || 'Invalid admin credentials.', 'error');

@@ -519,10 +519,18 @@ const MainContent: React.FC = () => {
       <DocPreviewModal />
       <VideoPlayerModal />
       <LiveClassroomModal />
-      <StudentAuthModal />
-      <AdminAuthModal />
-      <LiveSupportChatModal />
-      <ToastContainer />
+      <div id="student-auth-modal-root" data-visual-editor-ignore="true" className="relative z-[90]">
+        <StudentAuthModal />
+      </div>
+      <div id="admin-auth-modal-root" data-visual-editor-ignore="true" className="relative z-[100]">
+        <AdminAuthModal />
+      </div>
+      <div data-visual-editor-ignore="true">
+        <LiveSupportChatModal />
+      </div>
+      <div data-visual-editor-ignore="true" className="relative z-[110]">
+        <ToastContainer />
+      </div>
       <ScreenProtectionGuard />
 
       {/* Mobile EdTech App Drawer & Modals */}

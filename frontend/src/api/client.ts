@@ -267,10 +267,23 @@ export const api = {
   // Settings
   settings: {
     get: () => request<{ success: boolean; data: any }>('/settings'),
-    update: (body: any) => request<{ success: boolean; message: string; data: any }>(`/settings`, {
-      method: 'PUT',
-      body: JSON.stringify(body)
-    })
+    update: async (body: any) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await request<{ success: boolean; message: string; data: any }>(`/settings`, {
+            method: 'PUT',
+            body: JSON.stringify(body)
+          });
+        } catch (err: any) {
+          if (attempt < 2 && (err?.status === 502 || err?.status === 503 || err?.status === 504 || !err?.status)) {
+            await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw new Error('Failed to update settings');
+    }
   },
 
   // Inquiries

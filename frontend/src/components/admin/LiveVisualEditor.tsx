@@ -675,7 +675,12 @@ export const LiveVisualEditor: React.FC = () => {
         target.closest('#visual-editor-hover-badge') ||
         target.closest('#visual-editor-modal') ||
         target.closest('#smart-bot-dialog') ||
-        target.closest('#btn-floating-smart-bot')
+        target.closest('#btn-floating-smart-bot') ||
+        target.closest('[data-visual-editor-ignore]') ||
+        target.closest('#admin-auth-modal-root') ||
+        target.closest('#student-auth-modal-root') ||
+        target.closest('#toast-container') ||
+        document.querySelector('#admin-auth-modal-root > div, #student-auth-modal-root > div')
       );
 
     let rafId = 0;
@@ -889,6 +894,15 @@ export const LiveVisualEditor: React.FC = () => {
     });
     applyVisualOverrides(nextOverrides);
   };
+
+  useEffect(() => {
+    const onSynced = () => {
+      setHasUnsavedChanges(false);
+      setClickedTarget(null);
+    };
+    window.addEventListener('lcc-visual-settings-synced', onSynced);
+    return () => window.removeEventListener('lcc-visual-settings-synced', onSynced);
+  }, []);
 
   const handleUndo = async () => {
     if (historyPointer > 0) {
